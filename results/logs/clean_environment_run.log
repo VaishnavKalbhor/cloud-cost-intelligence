@@ -1,0 +1,17 @@
+# clean clone + clean venv (python -m venv; pip install -r requirements.txt; pip install -e .)
+$ ccip all --quick
+    "30": "prophet",
+    "90": "prophet"
+  },
+  "runtime_seconds": 15.2
+}
+Full results: /tmp/cleanrepo/reports/results.md
+exit=0
+$ python -m pytest -q
+.......................s................................................ [100%]
+exit=0
+$ streamlit run dashboard/app.py --server.port 8502 ; curl /_stcore/health
+ok http=200
+$ mlflow runs in mlflow.db
+ccip-forecasting 4
+Default 0

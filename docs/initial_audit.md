@@ -78,3 +78,27 @@ evidence**, for three reasons: (1) they are in-sample with respect to the design
 single, smooth synthetic series matches Prophet's model structure; (3) credits, currencies and
 duplicates were handled in ways that would distort real billing data. Phase 2 addresses these
 in the order E1/E3 → P1/P2/P4 → B1 → E4–E7 → documentation.
+
+## Resolution (added after the Phase 2 work)
+
+| Finding | Resolution | Where |
+|---|---|---|
+| E1, E3 | Seed sets per purpose, frozen config hash, 4 scenarios × 5 held-out seeds | `configs/experiments.yaml`, `results/forecasting/freeze.json` |
+| E2 | All models reported on held-out seeds; paired per-seed comparison | `results/forecasting/evaluation/paired_comparison.csv` |
+| E4 | Empirical intervals from earlier folds only; native vs empirical coverage measured | `interval_coverage.csv` |
+| E5 | Bias, cumulative (budget) error, fit/predict time added | `src/ccip/forecasting/metrics.py` |
+| E6, E7 | Two-sided detectors, residual detector added, event/episode/day metrics, delay, per type/size | `src/ccip/anomaly/`, `results/anomaly/` |
+| G1 | All 23 Mandatory columns, ISO timestamps, subset validator, wording changed to "partial compatibility" | `focus_validate.py` |
+| G2, G4 | Scenarios B–D | `src/ccip/data/scenarios.py` |
+| G3 | Kept and documented | `docs/limitations.md` |
+| G5 | Removed | |
+| P1 | `charge_category` in Gold, Usage vs net cost | `sql/transformations.sql` |
+| P2, P5 | Quarantine table + reconciliation report | `pandas_pipeline.py`, `spark_pipeline.py` |
+| P3, P4 | Full-record de-duplication; adapter passes rows and columns through (the first fix attempt was itself wrong, see validation report) | `focus.py` |
+| P6, P7 | Hand-calculated fixture for both engines; late-arrival and rerun tests | `tests/test_pipeline.py` |
+| F1 | Leakage regression test for all models | `tests/test_forecasting.py` |
+| B1 | Month-to-date + remaining-forecast projection | `src/ccip/budget.py` |
+| B2, B3 | Savings module with stated assumptions and a "hypothetical" label; dashboard labels the forecast used | `src/ccip/savings.py`, `dashboard/app.py` |
+| D1, D2 | Source metadata shown; provider selector; AppTest tests | `dashboard/app.py`, `tests/test_end_to_end.py` |
+| T1, T2 | Tests tightened or replaced | `tests/` |
+| R1 | README and CV wording corrected | `README.md` |

@@ -114,7 +114,9 @@ def money(x: float) -> str:
 
 
 all_daily = D["gold_daily_cost"]
-providers = all_daily.groupby("provider_name", dropna=False)["cost"].sum().sort_values(ascending=False)
+providers = (
+    all_daily.groupby("provider_name", dropna=False)["cost"].sum().sort_values(ascending=False)
+)
 if len(providers) > 1:  # never silently add different providers' billing into one series
     with st.sidebar:
         sel_providers = st.multiselect("Provider", list(providers.index), default=[providers.index[0]],

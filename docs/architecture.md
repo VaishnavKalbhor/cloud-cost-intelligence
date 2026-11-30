@@ -11,7 +11,7 @@ flowchart LR
     subgraph Databricks["Databricks (Free Edition, serverless) · Unity Catalog"]
         V[(UC Volume<br/>files/input)]
         B[Bronze Delta<br/>raw strings + ingestion metadata]
-        S[Silver Delta<br/>typed · deduped · region-imputed<br/>PySpark]
+        S[Silver Delta<br/>typed · quarantined · deduped (full record) · region-imputed<br/>PySpark]
         G[Gold Delta<br/>daily/monthly aggregates · budget variance<br/>Spark SQL]
         ML[ML workflow<br/>tuning → rolling backtest → selection<br/>Seasonal naive · Prophet · XGBoost]
         AN[Anomaly detector<br/>robust same-weekday z-score]
@@ -38,7 +38,7 @@ flowchart LR
 | Layer | Implementation | Contents |
 |---|---|---|
 | Bronze | `spark_pipeline.build_bronze` | CSVs as strings, `_source_file`, `_ingested_at` |
-| Silver | `spark_pipeline.build_silver` (PySpark) | `silver_billing`, `silver_resources`, `silver_budgets` + data-quality report |
+| Silver | `spark_pipeline.build_silver` (PySpark) | `silver_billing`, `silver_resources`, `silver_budgets`, `silver_quarantine` + data-quality & reconciliation report |
 | Gold | `sql/transformations.sql` (Spark SQL) | `gold_daily_cost`, `gold_daily_total`, `gold_monthly_department`, `gold_monthly_service`, `gold_resource_cost` |
 | ML | `ccip.train` | `ml_forecasts`, `ml_backtest_*`, `ml_segment_metrics`, `ml_anomalies`, `ml_anomaly_scores`, `ml_budget_outlook`, `ml_feature_importance` |
 
@@ -68,8 +68,8 @@ reports and Gold tables, so the local results are representative of the Databric
 
 ## Anomaly detection design
 
-Expected cost = median of the same weekday over the last 4 weeks × learned month-end uplift,
-bias-corrected by the recent median residual. Scale = 1.4826 × MAD of recent residuals.
-Flag when robust z > 4 **and** excess > €50/day. Newly launched services are treated as "new
-spend" for 35 days rather than as anomalies. Each alert is attributed to the resource with the
-largest jump versus its own same-weekday baseline.
+Two detectors (see `src/ccip/anomaly/detector.py` and `docs/experimental_methodology.md`):
+a rolling same-weekday median/MAD z-score (default, used by the dashboard) and a Prophet
+forecast-residual detector. Both are two-sided and past-only. Default thresholds (|z| > 5, change > 50/day
+and > 10% of expected) were selected on separate seeds before the held-out evaluation.
+Each alert is attributed to the resource with the largest change versus its own same-weekday baseline.
