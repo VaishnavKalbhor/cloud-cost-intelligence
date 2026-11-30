@@ -1,0 +1,43 @@
+# Experiment configuration (Phase 2).
+# Seeds are split by purpose and never reused across purposes:
+#   analysis   - descriptive statistics of the generator (docs/experimental_results.md §2)
+#   dev        - writing/debugging the experiment code
+#   selection  - choosing anomaly-detection thresholds and confirming tuning grids
+#   evaluation - final, held-out comparison. Frozen before the final run (see freeze hash in results/).
+seeds:
+  analysis: [1, 2, 3, 4, 5]
+  dev: [100, 101, 102]
+  selection: [200, 201, 202]
+  evaluation: [1000, 1001, 1002, 1003, 1004]
+
+scenarios: [reference, A_stable, B_variable, C_structural, D_anomalies]
+data_window: {start: "2024-12-01", end: "2026-11-30"}
+
+forecasting:
+  target: "company-level daily Usage cost (BilledCost, ChargeCategory = Usage)"
+  horizons: [7, 30, 90]
+  backtest: {n_folds: 6, step_days: 30, horizon: 90, min_train_days: 365}
+  interval_level: 0.8
+  # modest grids, tuned per series on the 90-day window before the first backtest cutoff
+  grids:
+    seasonal_naive: {}
+    prophet: {changepoint_prior_scale: [0.01, 0.05, 0.2]}
+    xgboost: {max_depth: [3, 5], learning_rate: [0.05], n_estimators: [300, 600]}
+
+anomaly_detection:
+  level: service              # detection runs on daily Usage cost per service
+  scenarios: [C_structural, D_anomalies]
+  # predetermined candidate settings; one is selected on the selection seeds, then frozen
+  candidates:
+    rolling:
+      - {name: "z4_abs50",        z: 4.0, min_abs: 50.0, min_rel: 0.0}    # original MVP setting
+      - {name: "z4_rel10",        z: 4.0, min_abs: 0.0,  min_rel: 0.10}
+      - {name: "z3_abs25_rel5",   z: 3.0, min_abs: 25.0, min_rel: 0.05}
+      - {name: "z5_abs50_rel10",  z: 5.0, min_abs: 50.0, min_rel: 0.10}
+    residual:
+      - {name: "k4_abs50",        k: 4.0, min_abs: 50.0, min_rel: 0.0}
+      - {name: "k4_rel10",        k: 4.0, min_abs: 0.0,  min_rel: 0.10}
+      - {name: "k3_abs25_rel5",   k: 3.0, min_abs: 25.0, min_rel: 0.05}
+      - {name: "k5_abs50_rel10",  k: 5.0, min_abs: 50.0, min_rel: 0.10}
+  selection_metric: event_f1
+  residual_refit_days: 28     # forecast-residual detector refits Prophet every 28 days

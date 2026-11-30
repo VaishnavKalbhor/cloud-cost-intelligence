@@ -15,6 +15,7 @@ def _path_from_env(var: str, default: Path) -> Path:
 
 
 RAW_DIR = _path_from_env("CCIP_RAW_DIR", REPO_ROOT / "data" / "raw")
+LABELS_DIR = _path_from_env("CCIP_LABELS_DIR", REPO_ROOT / "data" / "labels")
 PROCESSED_DIR = _path_from_env("CCIP_PROCESSED_DIR", REPO_ROOT / "data" / "processed")
 REPORTS_DIR = _path_from_env("CCIP_REPORTS_DIR", REPO_ROOT / "reports")
 SQL_DIR = REPO_ROOT / "sql"
@@ -23,7 +24,8 @@ SQL_DIR = REPO_ROOT / "sql"
 RAW_BILLING = "billing.csv"
 RAW_RESOURCES = "resources.csv"
 RAW_BUDGETS = "budgets.csv"
-RAW_ANOMALY_LABELS = "anomaly_labels.csv"  # synthetic ground truth, never used for training
+RAW_METADATA = "metadata.json"  # data source description shown by the dashboard
+LABELS_EVENTS = "events.csv"  # synthetic ground truth (separate folder), never a model input
 
 # Medallion table names
 BRONZE_TABLES = ("bronze_billing", "bronze_resources", "bronze_budgets")
