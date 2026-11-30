@@ -20,3 +20,6 @@ spark-warehouse/
 metastore_db/
 derby.log
 data/external/
+data/raw_external/
+data/processed_external/
+.cache/

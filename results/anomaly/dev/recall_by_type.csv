@@ -1,0 +1,11 @@
+method,type,events,recall,median_delay
+residual,accidental_provisioning,9,0.8888888888888888,0.0
+residual,drop,10,0.1,4.0
+residual,point_spike,11,0.6363636363636364,0.0
+residual,spike_1_3d,19,0.8421052631578947,0.0
+residual,sustained,10,0.8,0.0
+rolling,accidental_provisioning,12,0.9166666666666666,0.0
+rolling,drop,12,0.25,3.0
+rolling,point_spike,12,0.6666666666666666,0.0
+rolling,spike_1_3d,24,0.9166666666666666,0.0
+rolling,sustained,12,0.8333333333333334,0.0

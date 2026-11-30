@@ -29,7 +29,7 @@ LABELS_EVENTS = "events.csv"  # synthetic ground truth (separate folder), never 
 
 # Medallion table names
 BRONZE_TABLES = ("bronze_billing", "bronze_resources", "bronze_budgets")
-SILVER_TABLES = ("silver_billing", "silver_resources", "silver_budgets")
+SILVER_TABLES = ("silver_billing", "silver_resources", "silver_budgets", "silver_quarantine")
 GOLD_TABLES = (
     "gold_daily_cost",
     "gold_daily_total",

@@ -20,7 +20,14 @@ import pandas as pd
 REPO = Path(__file__).resolve().parents[1]
 COLS = ["Id", "ChargePeriodStart", "ProviderName", "ServiceName", "ServiceCategory", "ChargeCategory",
         "BillingCurrency", "BilledCost", "EffectiveCost", "SubAccountId", "ResourceId"]  # fmt: skip
-KEYS = ["day", "ProviderName", "ServiceCategory", "ServiceName", "ChargeCategory", "BillingCurrency"]
+KEYS = [
+    "day",
+    "ProviderName",
+    "ServiceCategory",
+    "ServiceName",
+    "ChargeCategory",
+    "BillingCurrency",
+]
 
 
 def main(path: str) -> None:
@@ -35,7 +42,9 @@ def main(path: str) -> None:
         ids_seen.update(ids.tolist())
         for k, v in chunk["ProviderName"].value_counts(dropna=False).items():
             rows_per_provider[str(k)] = rows_per_provider.get(str(k), 0) + int(v)
-        chunk["day"] = pd.to_datetime(chunk["ChargePeriodStart"], utc=True, errors="coerce").dt.strftime("%Y-%m-%d")
+        chunk["day"] = pd.to_datetime(
+            chunk["ChargePeriodStart"], utc=True, errors="coerce"
+        ).dt.strftime("%Y-%m-%d")
         for c in ("BilledCost", "EffectiveCost"):
             chunk[c] = pd.to_numeric(chunk[c], errors="coerce")
         agg = chunk.fillna({k: "<null>" for k in KEYS}).groupby(KEYS, as_index=False).agg(
@@ -44,12 +53,20 @@ def main(path: str) -> None:
         )  # fmt: skip
         parts.append(agg)
         print(f"{n_rows:,} rows processed ({time.time() - t0:.0f}s)", flush=True)
-    daily = pd.concat(parts).groupby(KEYS, as_index=False)[["BilledCost", "EffectiveCost", "rows"]].sum()
+    daily = (
+        pd.concat(parts)
+        .groupby(KEYS, as_index=False)[["BilledCost", "EffectiveCost", "rows"]]
+        .sum()
+    )
     out = REPO / "data" / "external"
     out.mkdir(parents=True, exist_ok=True)
     daily.to_parquet(out / "focus_full_daily.parquet", index=False)
 
-    prov = daily[daily["day"] != "<null>"].groupby("ProviderName")["day"].agg(["min", "max", "nunique"])
+    prov = (
+        daily[daily["day"] != "<null>"]
+        .groupby("ProviderName")["day"]
+        .agg(["min", "max", "nunique"])
+    )
     profile = {
         "file": str(path),
         "rows": n_rows,

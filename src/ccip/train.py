@@ -27,7 +27,7 @@ import pandas as pd
 from ccip import budget, config, tracking
 from ccip.anomaly import detector
 from ccip.forecasting import backtest, models
-from ccip.forecasting.metrics import all_metrics
+from ccip.forecasting.tuning import tune
 from ccip.io import read_table, write_table
 
 log = logging.getLogger("ccip.train")
@@ -53,37 +53,6 @@ def _series(df: pd.DataFrame, date_col: str = "charge_date", value_col: str = "c
     s = s.asfreq("D").fillna(0.0)
     nonzero = np.flatnonzero(s.to_numpy() > 0)
     return s.iloc[nonzero[0] :] if len(nonzero) else s  # trim pre-launch zeros
-
-
-def tune(
-    y: pd.Series, model_names: list[str], cfg: config.BacktestConfig, grids: dict
-) -> tuple[dict, pd.DataFrame]:
-    first_cutoff = backtest.make_cutoffs(y.index, cfg)[0]
-    val_end = first_cutoff
-    train = y[y.index <= val_end - pd.Timedelta(days=cfg.horizon)]
-    valid = y[(y.index > train.index[-1]) & (y.index <= val_end)]
-    rows, best = [], {}
-    for name in model_names:
-        grid = grids.get(name, {})
-        combos = [dict(zip(grid, v, strict=True)) for v in itertools.product(*grid.values())] or [
-            {}
-        ]
-        for params in combos:
-            fc = models.build(name, **params).fit(train).predict(len(valid))
-            scores = {
-                f"wape_{h}": all_metrics(valid.iloc[:h], fc["yhat"].iloc[:h])["wape"]
-                for h in config.HORIZONS
-            }
-            objective = float(np.mean(list(scores.values())))
-            rows.append(
-                {"model": name, "params": json.dumps(params), **scores, "objective": objective}
-            )
-            with tracking.run(f"tune-{name}", nested=True, tags={"stage": "tuning"}):
-                tracking.log_params({"model": name, **params})
-                tracking.log_metrics({**scores, "objective": objective})
-        table = pd.DataFrame([r for r in rows if r["model"] == name])
-        best[name] = json.loads(table.loc[table["objective"].idxmin(), "params"])
-    return best, pd.DataFrame(rows)
 
 
 def _factory(name: str, params: dict):

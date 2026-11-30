@@ -1,30 +1,52 @@
-"""Forecast error metrics."""
+"""Forecast error metrics.
+
+All percentage-type metrics divide by sum(|y|). When that denominator is ~0 (e.g. a service
+with no spend in the window) they return NaN rather than an infinite or misleading value.
+"""
 
 from __future__ import annotations
 
 import numpy as np
 
-
-def mae(y: np.ndarray, yhat: np.ndarray) -> float:
-    return float(np.mean(np.abs(np.asarray(y) - np.asarray(yhat))))
+EPS = 1e-9
 
 
-def rmse(y: np.ndarray, yhat: np.ndarray) -> float:
-    return float(np.sqrt(np.mean((np.asarray(y) - np.asarray(yhat)) ** 2)))
+def _arr(y, yhat) -> tuple[np.ndarray, np.ndarray]:
+    return np.asarray(y, dtype=float), np.asarray(yhat, dtype=float)
 
 
-def wape(y: np.ndarray, yhat: np.ndarray) -> float:
-    """Weighted absolute percentage error = sum|y - yhat| / sum|y|.
+def mae(y, yhat) -> float:
+    y, yhat = _arr(y, yhat)
+    return float(np.mean(np.abs(y - yhat)))
 
-    Preferred over MAPE for cost data: robust to near-zero days and directly
-    interpretable as "% of spend mis-forecast".
-    """
-    y, yhat = np.asarray(y, dtype=float), np.asarray(yhat, dtype=float)
+
+def rmse(y, yhat) -> float:
+    y, yhat = _arr(y, yhat)
+    return float(np.sqrt(np.mean((y - yhat) ** 2)))
+
+
+def wape(y, yhat) -> float:
+    """Weighted absolute percentage error = sum|y - yhat| / sum|y| (daily accuracy)."""
+    y, yhat = _arr(y, yhat)
     denom = np.sum(np.abs(y))
-    if denom == 0:
-        return float("nan")
-    return float(np.sum(np.abs(y - yhat)) / denom)
+    return float("nan") if denom < EPS else float(np.sum(np.abs(y - yhat)) / denom)
 
 
-def all_metrics(y: np.ndarray, yhat: np.ndarray) -> dict[str, float]:
-    return {"mae": mae(y, yhat), "rmse": rmse(y, yhat), "wape": wape(y, yhat)}
+def bias(y, yhat) -> float:
+    """Signed: sum(yhat - y) / sum|y|. Positive = over-forecast."""
+    y, yhat = _arr(y, yhat)
+    denom = np.sum(np.abs(y))
+    return float("nan") if denom < EPS else float(np.sum(yhat - y) / denom)
+
+
+def cumulative_ape(y, yhat) -> float:
+    """|sum(yhat) - sum(y)| / |sum(y)|: error of the total spend over the window (budgeting view).
+    Daily errors of opposite sign cancel here, unlike WAPE."""
+    y, yhat = _arr(y, yhat)
+    denom = abs(np.sum(y))
+    return float("nan") if denom < EPS else float(abs(np.sum(yhat) - np.sum(y)) / denom)
+
+
+def all_metrics(y, yhat) -> dict[str, float]:
+    return {"mae": mae(y, yhat), "rmse": rmse(y, yhat), "wape": wape(y, yhat), "bias": bias(y, yhat),
+            "cumulative_ape": cumulative_ape(y, yhat)}  # fmt: skip

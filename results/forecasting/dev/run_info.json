@@ -1,0 +1,156 @@
+{
+  "seed_set": "dev",
+  "seeds": [
+    100,
+    101,
+    102
+  ],
+  "scenarios": [
+    "reference",
+    "D_anomalies"
+  ],
+  "config_sha256": "0231aecbde3528407b1324d983b5816291f9e838957caaab4439ddc63085edbc",
+  "runtime_seconds": 427.6,
+  "best_params": [
+    {
+      "scenario": "reference",
+      "seed": 100,
+      "best_params": {
+        "seasonal_naive": {},
+        "prophet": {
+          "changepoint_prior_scale": 0.01
+        },
+        "xgboost": {
+          "max_depth": 3,
+          "learning_rate": 0.05,
+          "n_estimators": 300
+        }
+      }
+    },
+    {
+      "scenario": "reference",
+      "seed": 101,
+      "best_params": {
+        "seasonal_naive": {},
+        "prophet": {
+          "changepoint_prior_scale": 0.01
+        },
+        "xgboost": {
+          "max_depth": 3,
+          "learning_rate": 0.05,
+          "n_estimators": 300
+        }
+      }
+    },
+    {
+      "scenario": "reference",
+      "seed": 102,
+      "best_params": {
+        "seasonal_naive": {},
+        "prophet": {
+          "changepoint_prior_scale": 0.01
+        },
+        "xgboost": {
+          "max_depth": 5,
+          "learning_rate": 0.05,
+          "n_estimators": 300
+        }
+      }
+    },
+    {
+      "scenario": "D_anomalies",
+      "seed": 100,
+      "best_params": {
+        "seasonal_naive": {},
+        "prophet": {
+          "changepoint_prior_scale": 0.01
+        },
+        "xgboost": {
+          "max_depth": 5,
+          "learning_rate": 0.05,
+          "n_estimators": 300
+        }
+      }
+    },
+    {
+      "scenario": "D_anomalies",
+      "seed": 101,
+      "best_params": {
+        "seasonal_naive": {},
+        "prophet": {
+          "changepoint_prior_scale": 0.2
+        },
+        "xgboost": {
+          "max_depth": 5,
+          "learning_rate": 0.05,
+          "n_estimators": 600
+        }
+      }
+    },
+    {
+      "scenario": "D_anomalies",
+      "seed": 102,
+      "best_params": {
+        "seasonal_naive": {},
+        "prophet": {
+          "changepoint_prior_scale": 0.01
+        },
+        "xgboost": {
+          "max_depth": 3,
+          "learning_rate": 0.05,
+          "n_estimators": 300
+        }
+      }
+    }
+  ],
+  "late_cost_missing_at_cutoff": {
+    "reference-100": {
+      "2026-04-04": 0.0,
+      "2026-05-04": 0.0,
+      "2026-06-03": 0.0,
+      "2026-07-03": 0.0,
+      "2026-08-02": 0.0,
+      "2026-09-01": 0.0
+    },
+    "reference-101": {
+      "2026-04-04": 0.0,
+      "2026-05-04": 0.0,
+      "2026-06-03": 0.0,
+      "2026-07-03": 0.0,
+      "2026-08-02": 0.0,
+      "2026-09-01": 0.0
+    },
+    "reference-102": {
+      "2026-04-04": 0.0,
+      "2026-05-04": 0.0,
+      "2026-06-03": 0.0,
+      "2026-07-03": 0.0,
+      "2026-08-02": 0.0,
+      "2026-09-01": 0.0
+    },
+    "D_anomalies-100": {
+      "2026-04-04": 207.65989999996964,
+      "2026-05-04": 286.8591000000015,
+      "2026-06-03": 315.1034000000218,
+      "2026-07-03": 483.450899999938,
+      "2026-08-02": 301.2420999999158,
+      "2026-09-01": 263.88340000004973
+    },
+    "D_anomalies-101": {
+      "2026-04-04": 427.95279999997,
+      "2026-05-04": 403.24099999992177,
+      "2026-06-03": 159.36900000006426,
+      "2026-07-03": 289.2350999999326,
+      "2026-08-02": 425.6141999999527,
+      "2026-09-01": 327.85169999999925
+    },
+    "D_anomalies-102": {
+      "2026-04-04": 203.0134000000544,
+      "2026-05-04": 359.7090999998618,
+      "2026-06-03": 457.80429999995977,
+      "2026-07-03": 233.1011999999173,
+      "2026-08-02": 260.2892999999458,
+      "2026-09-01": 423.1215999999549
+    }
+  }
+}

@@ -1,0 +1,173 @@
+focus_sample_100k validated
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=36093 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=36093 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+26/11/30 15:08:57 WARN Utils: Your hostname, vm, resolves to a loopback address: 127.0.0.1; using 192.0.2.2 instead (on interface eth0)
+26/11/30 15:08:57 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/11/30 15:08:57 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/30 15:09:02 WARN FileStreamSink: Assume no metadata directory. Error while looking for metadata directory in the path: /home/claude/cloud-cost-intelligence/data/raw_external/focus_sample_100k/budgets.csv.
+java.io.FileNotFoundException: File /home/claude/cloud-cost-intelligence/data/raw_external/focus_sample_100k/budgets.csv does not exist
+	at org.apache.hadoop.fs.RawLocalFileSystem.deprecatedGetFileStatus(RawLocalFileSystem.java:980)
+	at org.apache.hadoop.fs.RawLocalFileSystem.getFileLinkStatusInternal(RawLocalFileSystem.java:1301)
+	at org.apache.hadoop.fs.RawLocalFileSystem.getFileStatus(RawLocalFileSystem.java:970)
+	at org.apache.hadoop.fs.FilterFileSystem.getFileStatus(FilterFileSystem.java:462)
+	at org.apache.spark.sql.execution.streaming.sinks.FileStreamSink$.hasMetadata(FileStreamSink.scala:58)
+	at org.apache.spark.sql.execution.datasources.DataSource.resolveRelation(DataSource.scala:401)
+	at org.apache.spark.sql.catalyst.analysis.ResolveDataSource.org$apache$spark$sql$catalyst$analysis$ResolveDataSource$$loadV1BatchSource(ResolveDataSource.scala:209)
+	at org.apache.spark.sql.catalyst.analysis.ResolveDataSource$$anonfun$apply$1.$anonfun$applyOrElse$2(ResolveDataSource.scala:61)
+	at scala.Option.getOrElse(Option.scala:201)
+	at org.apache.spark.sql.catalyst.analysis.ResolveDataSource$$anonfun$apply$1.applyOrElse(ResolveDataSource.scala:61)
+	at org.apache.spark.sql.catalyst.analysis.ResolveDataSource$$anonfun$apply$1.applyOrElse(ResolveDataSource.scala:45)
+	at org.apache.spark.sql.catalyst.plans.logical.AnalysisHelper.$anonfun$resolveOperatorsUpWithPruning$3(AnalysisHelper.scala:139)
+	at org.apache.spark.sql.catalyst.trees.CurrentOrigin$.withOrigin(origin.scala:107)
+	at org.apache.spark.sql.catalyst.plans.logical.AnalysisHelper.$anonfun$resolveOperatorsUpWithPruning$1(AnalysisHelper.scala:139)
+	at org.apache.spark.sql.catalyst.plans.logical.AnalysisHelper$.allowInvokingTransformsInAnalyzer(AnalysisHelper.scala:416)
+	at org.apache.spark.sql.catalyst.plans.logical.AnalysisHelper.resolveOperatorsUpWithPruning(AnalysisHelper.scala:135)
+	at org.apache.spark.sql.catalyst.plans.logical.AnalysisHelper.resolveOperatorsUpWithPruning$(AnalysisHelper.scala:131)
+	at org.apache.spark.sql.catalyst.plans.logical.LogicalPlan.resolveOperatorsUpWithPruning(LogicalPlan.scala:38)
+	at org.apache.spark.sql.catalyst.plans.logical.AnalysisHelper.resolveOperatorsUp(AnalysisHelper.scala:112)
+	at org.apache.spark.sql.catalyst.plans.logical.AnalysisHelper.resolveOperatorsUp$(AnalysisHelper.scala:111)
+	at org.apache.spark.sql.catalyst.plans.logical.LogicalPlan.resolveOperatorsUp(LogicalPlan.scala:38)
+	at org.apache.spark.sql.catalyst.analysis.ResolveDataSource.apply(ResolveDataSource.scala:45)
+	at org.apache.spark.sql.catalyst.analysis.ResolveDataSource.apply(ResolveDataSource.scala:43)
+	at org.apache.spark.sql.catalyst.rules.RuleExecutor.$anonfun$execute$2(RuleExecutor.scala:248)
+	at scala.collection.LinearSeqOps.foldLeft(LinearSeq.scala:183)
+	at scala.collection.LinearSeqOps.foldLeft$(LinearSeq.scala:179)
+	at scala.collection.immutable.List.foldLeft(List.scala:79)
+	at org.apache.spark.sql.catalyst.rules.RuleExecutor.$anonfun$execute$1(RuleExecutor.scala:245)
+	at org.apache.spark.sql.catalyst.rules.RuleExecutor.$anonfun$execute$1$adapted(RuleExecutor.scala:237)
+	at scala.collection.immutable.List.foreach(List.scala:323)
+	at org.apache.spark.sql.catalyst.rules.RuleExecutor.execute(RuleExecutor.scala:237)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.super$execute(Analyzer.scala:504)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.$anonfun$executeSameContext$1(Analyzer.scala:504)
+	at org.apache.spark.sql.internal.SQLConf$.withExistingConf(SQLConf.scala:211)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.runWithSessionConf(Analyzer.scala:466)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.org$apache$spark$sql$catalyst$analysis$Analyzer$$executeSameContext(Analyzer.scala:504)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.$anonfun$execute$1(Analyzer.scala:499)
+	at org.apache.spark.sql.catalyst.analysis.AnalysisContext$.withNewAnalysisContext(Analyzer.scala:286)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.execute(Analyzer.scala:499)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.execute(Analyzer.scala:372)
+	at org.apache.spark.sql.catalyst.rules.RuleExecutor.$anonfun$executeAndTrack$1(RuleExecutor.scala:207)
+	at org.apache.spark.sql.catalyst.QueryPlanningTracker$.withTracker(QueryPlanningTracker.scala:92)
+	at org.apache.spark.sql.catalyst.rules.RuleExecutor.executeAndTrack(RuleExecutor.scala:207)
+	at org.apache.spark.sql.catalyst.analysis.resolver.HybridAnalyzer.resolveInFixedPoint(HybridAnalyzer.scala:281)
+	at org.apache.spark.sql.catalyst.analysis.resolver.HybridAnalyzer.$anonfun$apply$1(HybridAnalyzer.scala:90)
+	at org.apache.spark.sql.catalyst.analysis.resolver.HybridAnalyzer.withTrackedAnalyzerBridgeState(HybridAnalyzer.scala:125)
+	at org.apache.spark.sql.catalyst.analysis.resolver.HybridAnalyzer.apply(HybridAnalyzer.scala:82)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.runAnalysis$1(Analyzer.scala:434)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.$anonfun$executeAndCheck$2(Analyzer.scala:439)
+	at org.apache.spark.sql.internal.SQLConf$.withExistingConf(SQLConf.scala:211)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.runWithSessionConf(Analyzer.scala:466)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.$anonfun$executeAndCheck$1(Analyzer.scala:439)
+	at org.apache.spark.sql.catalyst.plans.logical.AnalysisHelper$.markInAnalyzer(AnalysisHelper.scala:423)
+	at org.apache.spark.sql.catalyst.analysis.Analyzer.executeAndCheck(Analyzer.scala:439)
+	at org.apache.spark.sql.execution.QueryExecution.$anonfun$lazyAnalyzed$2(QueryExecution.scala:216)
+	at org.apache.spark.sql.catalyst.QueryPlanningTracker.measurePhase(QueryPlanningTracker.scala:151)
+	at org.apache.spark.sql.execution.QueryExecution.$anonfun$executePhase$3(QueryExecution.scala:431)
+	at org.apache.spark.sql.execution.QueryExecution.withQueryExecutionId(QueryExecution.scala:450)
+	at org.apache.spark.sql.execution.QueryExecution.$anonfun$executePhase$2(QueryExecution.scala:431)
+	at org.apache.spark.sql.execution.QueryExecution$.withInternalError(QueryExecution.scala:927)
+	at org.apache.spark.sql.execution.QueryExecution.$anonfun$executePhase$1(QueryExecution.scala:430)
+	at org.apache.spark.sql.SparkSession.withActive(SparkSession.scala:810)
+	at org.apache.spark.sql.execution.QueryExecution.executePhase(QueryExecution.scala:429)
+	at org.apache.spark.sql.execution.QueryExecution.$anonfun$lazyAnalyzed$1(QueryExecution.scala:216)
+	at scala.util.Try$.apply(Try.scala:217)
+	at org.apache.spark.util.Utils$.doTryWithCallerStacktrace(Utils.scala:1407)
+	at org.apache.spark.util.LazyTry.tryT$lzycompute(LazyTry.scala:46)
+	at org.apache.spark.util.LazyTry.tryT(LazyTry.scala:46)
+	at org.apache.spark.util.LazyTry.get(LazyTry.scala:61)
+	at org.apache.spark.sql.execution.QueryExecution.$anonfun$analyzed$1(QueryExecution.scala:228)
+	at org.apache.spark.sql.execution.QueryExecution.withAbortTransactionOnFailure(QueryExecution.scala:653)
+	at org.apache.spark.sql.execution.QueryExecution.analyzed(QueryExecution.scala:228)
+	at org.apache.spark.sql.execution.QueryExecution.assertAnalyzed(QueryExecution.scala:167)
+	at org.apache.spark.sql.classic.Dataset$.$anonfun$ofRows$1(Dataset.scala:113)
+	at org.apache.spark.sql.SparkSession.withActive(SparkSession.scala:810)
+	at org.apache.spark.sql.classic.Dataset$.ofRows(Dataset.scala:111)
+	at org.apache.spark.sql.classic.DataFrameReader.load(DataFrameReader.scala:110)
+	at org.apache.spark.sql.classic.DataFrameReader.load(DataFrameReader.scala:59)
+	at org.apache.spark.sql.DataFrameReader.csv(DataFrameReader.scala:392)
+	at org.apache.spark.sql.classic.DataFrameReader.csv(DataFrameReader.scala:266)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at py4j.reflection.MethodInvoker.invoke(MethodInvoker.java:244)
+	at py4j.reflection.ReflectionEngine.invoke(ReflectionEngine.java:374)
+	at py4j.Gateway.invoke(Gateway.java:282)
+	at py4j.commands.AbstractCommand.invokeMethod(AbstractCommand.java:132)
+	at py4j.commands.CallCommand.execute(CallCommand.java:79)
+	at py4j.ClientServerConnection.waitForCommands(ClientServerConnection.java:184)
+	at py4j.ClientServerConnection.run(ClientServerConnection.java:108)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+[Stage 2:>                                                          (0 + 1) / 1]                                                                                [Stage 5:>                                                          (0 + 1) / 1]                                                                                [Stage 8:>                                                          (0 + 1) / 1]                                                                                [Stage 11:>                                                         (0 + 1) / 1]                                                                                26/11/30 15:09:14 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[Stage 14:>                                                         (0 + 1) / 1][Stage 14:>                 (0 + 1) / 1][Stage 15:>                 (0 + 1) / 1][Stage 15:>                                                         (0 + 1) / 1][Stage 17:>                                                         (0 + 1) / 1]                                                                                [Stage 20:>                                                         (0 + 1) / 1]                                                                                [Stage 27:>                                                         (0 + 1) / 1]                                                                                [Stage 32:>                                                         (0 + 1) / 1]                                                                                [Stage 44:>                                                         (0 + 1) / 1]                                                                                [Stage 51:>                                                         (0 + 1) / 1]                                                                                [Stage 56:>                                                         (0 + 1) / 1][Stage 57:>                                                         (0 + 1) / 1]                                                                                [Stage 69:>                                                         (0 + 1) / 1]                                                                                [Stage 81:>                                                         (0 + 1) / 1]                                                                                [Stage 93:>                                                         (0 + 1) / 1]                                                                                [Stage 105:>                                                        (0 + 1) / 1]                                                                                [Stage 124:>                                                        (0 + 1) / 1]                                                                                [Stage 131:>                                                        (0 + 1) / 1][Stage 131:>                (0 + 1) / 1][Stage 132:>                (0 + 1) / 1][Stage 131:>  (0 + 1) / 1][Stage 132:>  (0 + 1) / 1][Stage 134:>  (0 + 0) / 1][Stage 131:>                (0 + 1) / 1][Stage 134:>                (0 + 1) / 1]                                                                                [Stage 139:>                                                        (0 + 1) / 1][Stage 141:>                                                        (0 + 2) / 2][Stage 141:============================>                            (1 + 1) / 2]                                                                                [Stage 150:>                                                        (0 + 1) / 1]                                                                                [Stage 158:>                                                        (0 + 1) / 1]                                                                                [Stage 169:>  (0 + 1) / 1][Stage 170:>  (0 + 1) / 2][Stage 171:>  (0 + 0) / 1][Stage 170:>  (0 + 2) / 2][Stage 171:>  (0 + 0) / 1][Stage 173:>  (0 + 0) / 1][Stage 171:>  (0 + 1) / 1][Stage 173:>  (0 + 1) / 1][Stage 174:>  (0 + 0) / 1][Stage 171:>  (0 + 1) / 1][Stage 173:>  (0 + 1) / 1][Stage 174:>  (0 + 1) / 1]                                                                                [Stage 180:>                                                        (0 + 1) / 1][Stage 180:>                (0 + 1) / 1][Stage 181:>                (0 + 1) / 1][Stage 181:>                                                        (0 + 1) / 1][Stage 183:============================>                            (1 + 1) / 2][Stage 185:>                                                        (0 + 2) / 2][Stage 185:============================>                            (1 + 1) / 2]                                                                                [Stage 200:>                                                        (0 + 1) / 1]                                                                                [Stage 208:>                                                        (0 + 1) / 1][Stage 210:============================>                            (1 + 1) / 2]                                                                                [Stage 223:>                (0 + 1) / 1][Stage 225:>                (0 + 1) / 1][Stage 223:>  (0 + 1) / 1][Stage 225:>  (0 + 1) / 1][Stage 226:>  (0 + 0) / 1][Stage 223:>                (0 + 1) / 1][Stage 226:>                (0 + 1) / 1][Stage 223:>  (0 + 1) / 1][Stage 226:>  (0 + 1) / 1][Stage 228:>  (0 + 0) / 1][Stage 226:>                (0 + 1) / 1][Stage 228:>                (0 + 1) / 1]                                                                                [Stage 235:>                                                        (0 + 1) / 1][Stage 237:============================>                            (2 + 2) / 4]                                                                                focus_sample_100k pipeline done
+microsoft_ea_focus_example validated
+microsoft_ea_focus_example pipeline done
+{
+ "focus_rule_checks": {
+  "synthetic_reference_seed42": {
+   "invalid_BillingCurrency_format": 626
+  },
+  "synthetic_D_seed1000": {
+   "invalid_BillingCurrency_format": 607
+  },
+  "focus_sample_100k": {
+   "nulls_in_BillingCurrency": 4,
+   "nulls_in_ContractedCost": 683,
+   "nulls_in_InvoiceIssuerName": 2,
+   "nulls_in_ListCost": 6,
+   "nulls_in_PublisherName": 12,
+   "nulls_in_ServiceCategory": 27,
+   "invalid_ChargeCategory_values": [
+    "usage"
+   ],
+   "invalid_ServiceCategory_values": [
+    "GCP",
+    "Others"
+   ],
+   "non_iso_utc_BillingPeriodStart": 100000,
+   "non_iso_utc_BillingPeriodEnd": 100000,
+   "non_iso_utc_ChargePeriodStart": 100000,
+   "non_iso_utc_ChargePeriodEnd": 100000,
+   "charge_outside_billing_period": 37
+  },
+  "microsoft_ea_focus_example": {
+   "nulls_in_PublisherName": 637,
+   "non_iso_utc_BillingPeriodStart": 135272,
+   "non_iso_utc_BillingPeriodEnd": 135272,
+   "non_iso_utc_ChargePeriodStart": 135272,
+   "non_iso_utc_ChargePeriodEnd": 135272
+  }
+ },
+ "pipeline": {
+  "focus_sample_100k": {
+   "rows_balanced": true,
+   "cost_balanced": true,
+   "bronze_cost_by_currency": {
+    "<invalid>": 0.0,
+    "USD": 1426.9224
+   },
+   "silver_cost": 1426.9224,
+   "silver_currency": "USD",
+   "quarantined_cost_by_currency": {
+    "<invalid>": 0.0
+   },
+   "duplicate_cost_removed_by_currency": {}
+  },
+  "microsoft_ea_focus_example": {
+   "rows_balanced": true,
+   "cost_balanced": true,
+   "bronze_cost_by_currency": {
+    "USD": 35445.859
+   },
+   "silver_cost": 35445.859,
+   "silver_currency": "USD",
+   "quarantined_cost_by_currency": {},
+   "duplicate_cost_removed_by_currency": {}
+  }
+ }
+}

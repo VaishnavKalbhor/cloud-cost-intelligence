@@ -6,11 +6,14 @@
 -- tests/test_pipeline_parity.py asserts both engines produce identical Gold.
 -- =====================================================================
 
--- Daily cost by service, department, environment and region.
+-- Daily cost by provider, charge category, service, department, environment and region.
 -- Billing is joined to resource metadata to attribute spend to departments.
+-- Charge categories (Usage, Credit, Tax, ...) are kept apart so credits never look like usage drops.
 CREATE OR REPLACE TEMP VIEW gold_daily_cost AS
 SELECT
     b.charge_date,
+    b.provider_name,
+    b.charge_category,
     b.service_name,
     b.service_category,
     COALESCE(r.department, 'Unallocated')  AS department,
@@ -22,32 +25,45 @@ SELECT
 FROM silver_billing b
 LEFT JOIN silver_resources r
     ON b.resource_id = r.resource_id
-GROUP BY b.charge_date, b.service_name, b.service_category,
+GROUP BY b.charge_date, b.provider_name, b.charge_category, b.service_name, b.service_category,
          COALESCE(r.department, 'Unallocated'), COALESCE(r.environment, 'unknown'), b.region_id;
 
--- Company-level daily spend: the main forecasting target.
+-- Company-level daily spend. `cost` = Usage charges only (the forecasting target);
+-- `net_cost` = all charge categories (usage + credits + tax + adjustments + purchases).
 CREATE OR REPLACE TEMP VIEW gold_daily_total AS
 SELECT
     charge_date,
-    ROUND(SUM(cost), 4) AS cost
+    ROUND(SUM(CASE WHEN charge_category = 'Usage' THEN cost ELSE 0 END), 4) AS cost,
+    ROUND(SUM(cost), 4)                                                    AS net_cost
 FROM gold_daily_cost
 GROUP BY charge_date;
 
--- Monthly actuals vs allocated budget per department.
+-- Monthly actuals vs allocated budget per department. Budgets are compared with Usage cost;
+-- net cost (after credits etc.) is reported alongside.
 -- FULL OUTER JOIN keeps future budget months (no actuals yet) for forecast comparison.
 CREATE OR REPLACE TEMP VIEW gold_monthly_department AS
-WITH spend AS (
-    SELECT
-        CAST(date_trunc('MONTH', charge_date) AS DATE) AS month,
-        department,
-        SUM(cost) AS actual_cost
+WITH usage AS (
+    SELECT CAST(date_trunc('MONTH', charge_date) AS DATE) AS month, department, SUM(cost) AS actual_cost
+    FROM gold_daily_cost
+    WHERE charge_category = 'Usage'
+    GROUP BY CAST(date_trunc('MONTH', charge_date) AS DATE), department
+),
+net AS (
+    SELECT CAST(date_trunc('MONTH', charge_date) AS DATE) AS month, department, SUM(cost) AS net_cost
     FROM gold_daily_cost
     GROUP BY CAST(date_trunc('MONTH', charge_date) AS DATE), department
+),
+spend AS (
+    SELECT COALESCE(u.month, n.month) AS month, COALESCE(u.department, n.department) AS department,
+           u.actual_cost, n.net_cost
+    FROM usage u
+    FULL OUTER JOIN net n ON u.month = n.month AND u.department = n.department
 )
 SELECT
     COALESCE(s.month, bu.month)              AS month,
     COALESCE(s.department, bu.department)    AS department,
     ROUND(s.actual_cost, 2)                  AS actual_cost,
+    ROUND(s.net_cost, 2)                     AS net_cost,
     bu.allocated_budget,
     ROUND(s.actual_cost - bu.allocated_budget, 2)                  AS variance,
     ROUND(100.0 * s.actual_cost / NULLIF(bu.allocated_budget, 0), 2) AS budget_utilisation_pct
@@ -63,6 +79,7 @@ WITH m AS (
         service_name,
         SUM(cost) AS cost
     FROM gold_daily_cost
+    WHERE charge_category = 'Usage'
     GROUP BY CAST(date_trunc('MONTH', charge_date) AS DATE), service_name
 )
 SELECT
@@ -73,7 +90,7 @@ SELECT
           / NULLIF(LAG(cost) OVER (PARTITION BY service_name ORDER BY month), 0), 2) AS mom_growth_pct
 FROM m;
 
--- Resource-level cost drivers (lifetime and trailing 30 days).
+-- Resource-level Usage cost drivers (lifetime and trailing 30 days).
 CREATE OR REPLACE TEMP VIEW gold_resource_cost AS
 WITH bounds AS (
     SELECT MAX(charge_date) AS max_date FROM silver_billing
@@ -93,5 +110,6 @@ FROM silver_billing b
 CROSS JOIN bounds bo
 LEFT JOIN silver_resources r
     ON b.resource_id = r.resource_id
+WHERE b.charge_category = 'Usage' AND b.resource_id IS NOT NULL
 GROUP BY b.resource_id, COALESCE(r.resource_name, b.resource_id), b.service_name,
          COALESCE(r.department, 'Unallocated'), COALESCE(r.environment, 'unknown');

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 
 import numpy as np
@@ -31,33 +32,48 @@ def make_cutoffs(index: pd.DatetimeIndex, cfg: config.BacktestConfig) -> list[pd
 
 
 def rolling_backtest(
-    y: pd.Series, factories: dict[str, ModelFactory], cfg: config.BacktestConfig | None = None
+    y: pd.Series,
+    factories: dict[str, ModelFactory],
+    cfg: config.BacktestConfig | None = None,
+    train_series_at: Callable[[pd.Timestamp], pd.Series] | None = None,
 ) -> pd.DataFrame:
     """Fit each model at every cutoff and forecast `horizon` days ahead.
 
-    Returns one row per (model, cutoff, forecast day) with the actual value attached.
-    Training data is strictly <= cutoff; test data strictly > cutoff.
+    Returns one row per (model, cutoff, forecast day) with the actual value attached, plus fit
+    and predict wall-clock time and, if the model provides them, its native interval bounds.
+    Training data is strictly <= cutoff; test data strictly > cutoff. `train_series_at(cutoff)`
+    can supply the series *as it was known at the cutoff* (e.g. without late-arriving records);
+    by default the final series truncated at the cutoff is used.
     """
     cfg = cfg or config.SETTINGS.backtest
     rows = []
     for cutoff in make_cutoffs(y.index, cfg):
-        train = y[y.index <= cutoff]
+        train = train_series_at(cutoff) if train_series_at else y[y.index <= cutoff]
+        train = train[train.index <= cutoff]
         test = y[(y.index > cutoff) & (y.index <= cutoff + pd.Timedelta(days=cfg.horizon))]
         for name, factory in factories.items():
-            fc = factory().fit(train).predict(cfg.horizon)
+            t0 = time.perf_counter()
+            model = factory().fit(train)
+            t1 = time.perf_counter()
+            fc = model.predict(cfg.horizon)
+            t2 = time.perf_counter()
             fc = fc.set_index("ds").reindex(test.index)
-            rows.append(
-                pd.DataFrame(
-                    {
-                        "model": name,
-                        "cutoff": cutoff,
-                        "ds": test.index,
-                        "h": np.arange(1, len(test) + 1),
-                        "y": test.to_numpy(),
-                        "yhat": fc["yhat"].to_numpy(),
-                    }
-                )
+            frame = pd.DataFrame(
+                {
+                    "model": name,
+                    "cutoff": cutoff,
+                    "ds": test.index,
+                    "h": np.arange(1, len(test) + 1),
+                    "y": test.to_numpy(),
+                    "yhat": fc["yhat"].to_numpy(),
+                    "fit_seconds": t1 - t0,
+                    "predict_seconds": t2 - t1,
+                }
             )
+            if "yhat_lower_native" in fc:
+                frame["native_lower"] = fc["yhat_lower_native"].to_numpy()
+                frame["native_upper"] = fc["yhat_upper_native"].to_numpy()
+            rows.append(frame)
     return pd.concat(rows, ignore_index=True)
 
 

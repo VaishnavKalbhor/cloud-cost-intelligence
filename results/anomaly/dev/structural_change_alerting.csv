@@ -1,0 +1,49 @@
+type,service_name,start,alert_days_next_60d,last_alert_after_days,scenario,seed,method
+growth_rate_change,ALL,2025-12-13,8,51.0,C_structural,100,rolling
+level_shift_decrease,Amazon EC2,2026-01-03,0,,C_structural,100,rolling
+migration,Amazon EC2,2026-01-22,0,,C_structural,100,rolling
+migration,Amazon EKS,2026-01-22,8,11.0,C_structural,100,rolling
+new_service,Amazon SageMaker,2026-02-11,3,48.0,C_structural,100,rolling
+weekend_behaviour_change,Amazon EC2,2026-03-25,6,18.0,C_structural,100,rolling
+level_shift_increase,AWS Lambda,2026-05-02,0,,C_structural,100,rolling
+growth_rate_change,ALL,2025-12-13,11,53.0,C_structural,100,residual
+level_shift_decrease,Amazon EC2,2026-01-03,0,,C_structural,100,residual
+migration,Amazon EC2,2026-01-22,0,,C_structural,100,residual
+migration,Amazon EKS,2026-01-22,11,13.0,C_structural,100,residual
+new_service,Amazon SageMaker,2026-02-11,0,,C_structural,100,residual
+weekend_behaviour_change,Amazon EC2,2026-03-25,2,32.0,C_structural,100,residual
+level_shift_increase,AWS Lambda,2026-05-02,0,,C_structural,100,residual
+new_service,Amazon SageMaker,2025-12-15,3,47.0,C_structural,101,rolling
+weekend_behaviour_change,Amazon EC2,2025-12-28,9,50.0,C_structural,101,rolling
+level_shift_decrease,Amazon S3,2026-01-26,0,,C_structural,101,rolling
+migration,Amazon EC2,2026-02-09,5,7.0,C_structural,101,rolling
+migration,Amazon EKS,2026-02-09,14,13.0,C_structural,101,rolling
+level_shift_increase,Amazon RDS,2026-02-28,12,12.0,C_structural,101,rolling
+growth_rate_change,ALL,2026-03-12,1,0.0,C_structural,101,rolling
+new_service,Amazon SageMaker,2025-12-15,0,,C_structural,101,residual
+weekend_behaviour_change,Amazon EC2,2025-12-28,0,,C_structural,101,residual
+level_shift_decrease,Amazon S3,2026-01-26,0,,C_structural,101,residual
+migration,Amazon EC2,2026-02-09,0,,C_structural,101,residual
+migration,Amazon EKS,2026-02-09,11,10.0,C_structural,101,residual
+level_shift_increase,Amazon RDS,2026-02-28,1,0.0,C_structural,101,residual
+growth_rate_change,ALL,2026-03-12,0,,C_structural,101,residual
+level_shift_increase,Amazon EC2,2025-09-26,4,9.0,C_structural,102,rolling
+weekend_behaviour_change,Amazon EC2,2025-09-26,4,9.0,C_structural,102,rolling
+new_service,Amazon SageMaker,2025-11-15,2,46.0,C_structural,102,rolling
+growth_rate_change,ALL,2025-11-17,34,57.0,C_structural,102,rolling
+migration,Amazon EC2,2025-12-25,12,12.0,C_structural,102,rolling
+migration,Amazon EKS,2025-12-25,20,19.0,C_structural,102,rolling
+level_shift_decrease,Amazon S3,2026-01-24,0,,C_structural,102,rolling
+level_shift_increase,Amazon EC2,2025-09-26,12,37.0,C_structural,102,residual
+weekend_behaviour_change,Amazon EC2,2025-09-26,12,37.0,C_structural,102,residual
+new_service,Amazon SageMaker,2025-11-15,0,,C_structural,102,residual
+growth_rate_change,ALL,2025-11-17,22,59.0,C_structural,102,residual
+migration,Amazon EC2,2025-12-25,0,,C_structural,102,residual
+migration,Amazon EKS,2025-12-25,26,25.0,C_structural,102,residual
+level_shift_decrease,Amazon S3,2026-01-24,0,,C_structural,102,residual
+level_shift_increase,Amazon RDS,2026-07-01,14,13.0,D_anomalies,100,rolling
+level_shift_increase,Amazon RDS,2026-07-01,14,15.0,D_anomalies,100,residual
+level_shift_increase,Amazon RDS,2025-12-19,22,47.0,D_anomalies,101,rolling
+level_shift_increase,Amazon RDS,2025-12-19,20,46.0,D_anomalies,101,residual
+level_shift_increase,Amazon RDS,2025-12-23,14,13.0,D_anomalies,102,rolling
+level_shift_increase,Amazon RDS,2025-12-23,0,,D_anomalies,102,residual

@@ -43,10 +43,17 @@ SCENARIOS = {
     "reference": ScenarioConfig("reference"),
     "A_stable": ScenarioConfig("A_stable", noise_scale=0.5, n_reference_anomalies=8),
     "B_variable": ScenarioConfig(
-        "B_variable", noise_scale=2.0, n_reference_anomalies=8, service_specific_patterns=True,
-        ar1_sigma=0.06, ar1_phi=0.7, n_regime_changes_per_service=3,
+        "B_variable",
+        noise_scale=2.0,
+        n_reference_anomalies=8,
+        service_specific_patterns=True,
+        ar1_sigma=0.06,
+        ar1_phi=0.7,
+        n_regime_changes_per_service=3,
     ),  # fmt: skip
-    "C_structural": ScenarioConfig("C_structural", n_reference_anomalies=8, structural_changes=True),
+    "C_structural": ScenarioConfig(
+        "C_structural", n_reference_anomalies=8, structural_changes=True
+    ),
     "D_anomalies": ScenarioConfig(
         "D_anomalies", n_reference_anomalies=0, typed_anomalies=True, data_quality_events=True
     ),
@@ -58,7 +65,17 @@ def scenario_rng(seed: int, scenario: str) -> np.random.Generator:
     return np.random.default_rng([seed, 7919, SCENARIO_IDS[scenario]])
 
 
-def _event(category, etype, start, end, service, resource_id=None, department=None, magnitude=None, description=""):
+def _event(
+    category,
+    etype,
+    start,
+    end,
+    service,
+    resource_id=None,
+    department=None,
+    magnitude=None,
+    description="",
+):
     return {
         "category": category,
         "type": etype,
@@ -139,7 +156,9 @@ def apply_structural_changes(cost: np.ndarray, resources: pd.DataFrame, dates: p
 
     # 4) migration: half of Engineering EC2 decommissioned, cost moves to EKS
     day = int(rng.integers(int(0.5 * n_days), int(0.8 * n_days)))
-    ec2 = np.flatnonzero((svc == "Amazon EC2") & (resources["department"].to_numpy() == "Engineering"))
+    ec2 = np.flatnonzero(
+        (svc == "Amazon EC2") & (resources["department"].to_numpy() == "Engineering")
+    )
     moved = rng.choice(ec2, size=max(1, len(ec2) // 2), replace=False)
     moved_cost = cost[moved, day:].sum(axis=0)
     cost[moved, day:] = 0.0
@@ -186,11 +205,17 @@ def inject_typed_anomalies(cost: np.ndarray, resources: pd.DataFrame, dates: pd.
                 daily = float(np.exp(rng.uniform(np.log(80), np.log(500))))
                 rid = f"unregistered-{rng.integers(0, 16**8):08x}"
                 for d in range(day, day + duration):
-                    extra_rows.append({"resource_id": rid, "service_name": service, "day_idx": d, "cost": daily})
+                    extra_rows.append(
+                        {"resource_id": rid, "service_name": service, "day_idx": d, "cost": daily}
+                    )
                 events.append(_event("spending_anomaly", etype, dates[day], dates[day + duration - 1], service,
                                      rid, "Unallocated", daily, "Untagged resource provisioned by mistake"))  # fmt: skip
                 continue
-            service = str(rng.choice(["Amazon EC2", "Amazon RDS", "AWS Lambda", "Amazon S3", "Amazon CloudWatch"]))
+            service = str(
+                rng.choice(
+                    ["Amazon EC2", "Amazon RDS", "AWS Lambda", "Amazon S3", "Amazon CloudWatch"]
+                )
+            )
             cands = np.flatnonzero((svc == service) & (cost[:, day] > 0) & (cost[:, day - 45] > 0))
             if len(cands) == 0:
                 continue
@@ -207,7 +232,10 @@ def inject_typed_anomalies(cost: np.ndarray, resources: pd.DataFrame, dates: pd.
                     duration, daily = 1, float(np.exp(rng.uniform(np.log(40), np.log(450))))
                     desc = "One-day spend spike"
                 else:
-                    duration, daily = int(rng.integers(7, 22)), float(np.exp(rng.uniform(np.log(30), np.log(200))))
+                    duration, daily = (
+                        int(rng.integers(7, 22)),
+                        float(np.exp(rng.uniform(np.log(30), np.log(200)))),
+                    )
                     desc = "Sustained abnormal spend (e.g. forgotten workload)"
                 cost[ridx, day : day + duration] += daily
                 magnitude = daily
@@ -221,7 +249,10 @@ def legitimate_level_shift(cost: np.ndarray, resources: pd.DataFrame, dates: pd.
                            rng: np.random.Generator) -> dict:  # fmt: skip
     n_days = len(dates)
     day = int(rng.integers(int(0.4 * n_days), int(0.8 * n_days)))
-    rows = np.flatnonzero((resources["service_name"].to_numpy() == "Amazon RDS") & (resources["environment"].to_numpy() == "prod"))
+    rows = np.flatnonzero(
+        (resources["service_name"].to_numpy() == "Amazon RDS")
+        & (resources["environment"].to_numpy() == "prod")
+    )
     factor = rng.uniform(1.3, 1.5)
     delta = cost[rows, day - 7 : day].sum(axis=0).mean() * (factor - 1)
     cost[rows, day:] *= factor
@@ -229,7 +260,9 @@ def legitimate_level_shift(cost: np.ndarray, resources: pd.DataFrame, dates: pd.
                   magnitude=delta, description=f"New product launch: prod RDS x{factor:.2f}")  # fmt: skip
 
 
-def data_quality_events(billing: pd.DataFrame, dates: pd.DatetimeIndex, rng: np.random.Generator) -> tuple[pd.DataFrame, list[dict]]:
+def data_quality_events(
+    billing: pd.DataFrame, dates: pd.DatetimeIndex, rng: np.random.Generator
+) -> tuple[pd.DataFrame, list[dict]]:
     """Missing records (1-2 days of one service never arrive), duplicate ingestion (one day
     exported twice) and late-arriving records (x_IngestionDate lagged 5-15 days)."""
     events = []
@@ -256,7 +289,11 @@ def data_quality_events(billing: pd.DataFrame, dates: pd.DatetimeIndex, rng: np.
     late = rng.random(len(billing)) < 0.02
     lag = np.where(late, rng.integers(5, 16, len(billing)), 1)
     charge = pd.to_datetime(billing["ChargePeriodStart"].str.slice(0, 10))
-    billing = billing.assign(x_IngestionDate=(charge + pd.to_timedelta(lag, unit="D")).dt.strftime("%Y-%m-%dT00:00:00Z").to_numpy())
+    billing = billing.assign(
+        x_IngestionDate=(charge + pd.to_timedelta(lag, unit="D"))
+        .dt.strftime("%Y-%m-%dT00:00:00Z")
+        .to_numpy()
+    )
     events.append(_event("data_quality", "late_arriving_records", dates[0], dates[-1], "ALL",
                          description=f"{int(late.sum())} rows arrive 5-15 days late (x_IngestionDate)"))  # fmt: skip
     return billing, events

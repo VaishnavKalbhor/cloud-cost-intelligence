@@ -1,0 +1,292 @@
+{
+  "focus_rule_checks": {
+    "synthetic_reference_seed42": {
+      "rows": 62924,
+      "mandatory_columns_present": 21,
+      "mandatory_columns_total": 21,
+      "checks_failed": {
+        "invalid_BillingCurrency_format": 626
+      },
+      "passes_checked_subset": false,
+      "note": "Subset of FOCUS 1.0 rules only - passing is not full compliance (see module docstring)."
+    },
+    "synthetic_D_seed1000": {
+      "rows": 61057,
+      "mandatory_columns_present": 21,
+      "mandatory_columns_total": 21,
+      "checks_failed": {
+        "invalid_BillingCurrency_format": 607
+      },
+      "passes_checked_subset": false,
+      "note": "Subset of FOCUS 1.0 rules only - passing is not full compliance (see module docstring)."
+    },
+    "focus_sample_100k": {
+      "rows": 100000,
+      "mandatory_columns_present": 21,
+      "mandatory_columns_total": 21,
+      "checks_failed": {
+        "nulls_in_BillingCurrency": 4,
+        "nulls_in_ContractedCost": 683,
+        "nulls_in_InvoiceIssuerName": 2,
+        "nulls_in_ListCost": 6,
+        "nulls_in_PublisherName": 12,
+        "nulls_in_ServiceCategory": 27,
+        "invalid_ChargeCategory_values": [
+          "usage"
+        ],
+        "invalid_ServiceCategory_values": [
+          "GCP",
+          "Others"
+        ],
+        "non_iso_utc_BillingPeriodStart": 100000,
+        "non_iso_utc_BillingPeriodEnd": 100000,
+        "non_iso_utc_ChargePeriodStart": 100000,
+        "non_iso_utc_ChargePeriodEnd": 100000,
+        "charge_outside_billing_period": 37
+      },
+      "passes_checked_subset": false,
+      "note": "Subset of FOCUS 1.0 rules only - passing is not full compliance (see module docstring)."
+    },
+    "microsoft_ea_focus_example": {
+      "rows": 135272,
+      "mandatory_columns_present": 21,
+      "mandatory_columns_total": 21,
+      "checks_failed": {
+        "nulls_in_PublisherName": 637,
+        "non_iso_utc_BillingPeriodStart": 135272,
+        "non_iso_utc_BillingPeriodEnd": 135272,
+        "non_iso_utc_ChargePeriodStart": 135272,
+        "non_iso_utc_ChargePeriodEnd": 135272
+      },
+      "passes_checked_subset": false,
+      "note": "Subset of FOCUS 1.0 rules only - passing is not full compliance (see module docstring)."
+    }
+  },
+  "pipeline": {
+    "focus_sample_100k": {
+      "adapter_report": {
+        "input_rows": 100000,
+        "exact_duplicate_rows_in_input": 0,
+        "columns_not_used_by_silver_but_kept": [
+          "AvailabilityZone",
+          "CommitmentDiscountCategory",
+          "CommitmentDiscountId",
+          "CommitmentDiscountName",
+          "CommitmentDiscountStatus",
+          "CommitmentDiscountType",
+          "ContractedUnitPrice",
+          "PricingCategory",
+          "SkuPriceId",
+          "SubAccountName"
+        ],
+        "expected_columns_absent": [],
+        "resources_derived": 44603,
+        "resources_with_department_tag": 29479
+      },
+      "pandas_seconds": 7.7,
+      "data_quality": {
+        "bronze_billing_rows": 100000,
+        "silver_billing_rows": 99996,
+        "quarantined_rows": 4,
+        "quarantine_reasons": {
+          "invalid_currency": 4
+        },
+        "duplicate_rows_removed": 0,
+        "region_missing_before_imputation": 685,
+        "region_missing_after_imputation": 685,
+        "base_currency": "USD",
+        "charge_categories": {
+          "Adjustment": 256,
+          "Credit": 282,
+          "Purchase": 3,
+          "Tax": 6,
+          "Usage": 99449
+        },
+        "negative_cost_rows": 1925,
+        "reconciliation": {
+          "rows_balanced": true,
+          "cost_balanced": true,
+          "bronze_cost_by_currency": {
+            "<invalid>": 0.0,
+            "USD": 1426.9224
+          },
+          "silver_cost": 1426.9224,
+          "silver_currency": "USD",
+          "quarantined_cost_by_currency": {
+            "<invalid>": 0.0
+          },
+          "duplicate_cost_removed_by_currency": {}
+        }
+      },
+      "gold_summary": {
+        "cost_by_provider_and_category": {
+          "AWS | Credit": -1196.45,
+          "AWS | Purchase": 2.32,
+          "AWS | Tax": 0.0,
+          "AWS | Usage": 2027.73,
+          "Google Cloud | Usage": 0.02,
+          "Microsoft | Usage": 567.21,
+          "Oracle | Adjustment": 6.67,
+          "Oracle | Usage": 19.42
+        },
+        "days_per_provider": {
+          "AWS": {
+            "first": "2024-09-01",
+            "last": "2024-09-30",
+            "unique_days": 30
+          },
+          "Google Cloud": {
+            "first": "2024-03-21",
+            "last": "2024-03-21",
+            "unique_days": 1
+          },
+          "Microsoft": {
+            "first": "2024-09-01",
+            "last": "2024-09-19",
+            "unique_days": 19
+          },
+          "Oracle": {
+            "first": "2024-09-01",
+            "last": "2024-09-30",
+            "unique_days": 28
+          }
+        },
+        "unallocated_usage_share": 0.0911
+      },
+      "spark_parity": {
+        "spark_seconds": 82.1,
+        "dq_equal": true,
+        "tables": {
+          "gold_daily_total": {
+            "rows_pandas": 31,
+            "rows_spark": 31,
+            "max_abs_diff": 0.00030000000000995897
+          },
+          "gold_monthly_service": {
+            "rows_pandas": 95,
+            "rows_spark": 95,
+            "max_abs_diff": 0.009999999999999787
+          }
+        },
+        "gold_daily_cost_total_diff": 0.0035999999995510734
+      }
+    },
+    "microsoft_ea_focus_example": {
+      "adapter_report": {
+        "input_rows": 135272,
+        "exact_duplicate_rows_in_input": 0,
+        "columns_not_used_by_silver_but_kept": [
+          "BillingAccountType",
+          "CommitmentDiscountCategory",
+          "CommitmentDiscountId",
+          "CommitmentDiscountName",
+          "CommitmentDiscountStatus",
+          "CommitmentDiscountType",
+          "ContractedUnitPrice",
+          "PricingCategory",
+          "SkuPriceId",
+          "SubAccountName",
+          "SubAccountType",
+          "x_AccountId",
+          "x_AccountName",
+          "x_AccountOwnerId",
+          "x_BilledCostInUsd",
+          "x_BilledUnitPrice",
+          "x_BillingAccountId",
+          "x_BillingAccountName",
+          "x_BillingExchangeRate",
+          "x_BillingExchangeRateDate",
+          "x_BillingProfileId",
+          "x_BillingProfileName",
+          "x_ContractedCostInUsd",
+          "x_CostAllocationRuleName",
+          "x_CostCenter",
+          "x_CustomerId",
+          "x_CustomerName",
+          "x_EffectiveCostInUsd",
+          "x_EffectiveUnitPrice",
+          "x_InvoiceId",
+          "x_InvoiceIssuerId",
+          "x_InvoiceSectionId",
+          "x_InvoiceSectionName",
+          "x_ListCostInUsd",
+          "x_PartnerCreditApplied",
+          "x_PartnerCreditRate",
+          "x_PricingBlockSize",
+          "x_PricingCurrency",
+          "x_PricingSubcategory",
+          "x_PricingUnitDescription",
+          "x_PublisherCategory",
+          "x_PublisherId",
+          "x_ResellerId",
+          "x_ResellerName",
+          "x_ResourceGroupName",
+          "x_ResourceType",
+          "x_ServicePeriodEnd",
+          "x_ServicePeriodStart",
+          "x_SkuDescription",
+          "x_SkuDetails",
+          "x_SkuIsCreditEligible",
+          "x_SkuMeterCategory",
+          "x_SkuMeterId",
+          "x_SkuMeterName",
+          "x_SkuMeterSubcategory",
+          "x_SkuOfferId",
+          "x_SkuOrderId",
+          "x_SkuOrderName",
+          "x_SkuPartNumber",
+          "x_SkuRegion",
+          "x_SkuServiceFamily",
+          "x_SkuTerm",
+          "x_SkuTier"
+        ],
+        "expected_columns_absent": [
+          "Id"
+        ],
+        "resources_derived": 642,
+        "resources_with_department_tag": 489
+      },
+      "pandas_seconds": 16.9,
+      "data_quality": {
+        "bronze_billing_rows": 135272,
+        "silver_billing_rows": 135272,
+        "quarantined_rows": 0,
+        "quarantine_reasons": {},
+        "duplicate_rows_removed": 0,
+        "region_missing_before_imputation": 0,
+        "region_missing_after_imputation": 0,
+        "base_currency": "USD",
+        "charge_categories": {
+          "Purchase": 1,
+          "Usage": 135271
+        },
+        "negative_cost_rows": 40143,
+        "reconciliation": {
+          "rows_balanced": true,
+          "cost_balanced": true,
+          "bronze_cost_by_currency": {
+            "USD": 35445.859
+          },
+          "silver_cost": 35445.859,
+          "silver_currency": "USD",
+          "quarantined_cost_by_currency": {},
+          "duplicate_cost_removed_by_currency": {}
+        }
+      },
+      "gold_summary": {
+        "cost_by_provider_and_category": {
+          "Microsoft | Purchase": 20.64,
+          "Microsoft | Usage": 35425.22
+        },
+        "days_per_provider": {
+          "Microsoft": {
+            "first": "2024-06-01",
+            "last": "2024-06-19",
+            "unique_days": 19
+          }
+        },
+        "unallocated_usage_share": 0.6831
+      }
+    }
+  }
+}

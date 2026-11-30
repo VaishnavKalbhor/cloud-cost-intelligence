@@ -75,10 +75,14 @@ def dataset_stats(ds) -> tuple[dict, pd.DataFrame]:
     rems = pd.DataFrame({c: np.log(decompose(svc[c])[2]) for c in svc.columns}).dropna()
     corr_rem = rems.corr().to_numpy()[np.triu_indices(rems.shape[1], 1)]
     corr_raw = svc.pct_change().dropna().corr().to_numpy()[np.triu_indices(svc.shape[1], 1)]
-    profiles = pd.DataFrame({c: decompose(svc[c])[1].groupby(svc.index.dayofweek).first() for c in svc.columns})
+    profiles = pd.DataFrame(
+        {c: decompose(svc[c])[1].groupby(svc.index.dayofweek).first() for c in svc.columns}
+    )
     s["service_remainder_corr_mean"] = float(np.mean(corr_rem))
     s["service_daily_change_corr_mean"] = float(np.mean(corr_raw))
-    s["service_weekly_profile_spread"] = float(profiles.std(axis=1).mean())  # 0 = identical weekly shapes
+    s["service_weekly_profile_spread"] = float(
+        profiles.std(axis=1).mean()
+    )  # 0 = identical weekly shapes
     shares = usage.groupby("ServiceName")["BilledCost"].sum() / usage["BilledCost"].sum()
     s["top_service"], s["top_service_share"] = shares.idxmax(), shares.max()
     res = usage.groupby("ResourceId")["BilledCost"].sum().sort_values(ascending=False)
@@ -101,7 +105,11 @@ def real_aws_series() -> pd.Series | None:
     if not p.exists():
         return None
     d = pd.read_parquet(p)
-    d = d[(d["ProviderName"] == "AWS") & (d["ChargeCategory"].str.lower() == "usage") & (d["day"] != "<null>")]
+    d = d[
+        (d["ProviderName"] == "AWS")
+        & (d["ChargeCategory"].str.lower() == "usage")
+        & (d["day"] != "<null>")
+    ]
     y = d.groupby("day")["BilledCost"].sum()
     y.index = pd.to_datetime(y.index)
     return y.asfreq("D")
@@ -131,7 +139,11 @@ def main() -> None:
         comparison["real_aws_focus_sample_30d"] = series_stats(real, window=7)
         for scenario, (ds, _) in examples.items():
             b = ds.billing[ds.billing["ChargeCategory"] == "Usage"]
-            y = b.groupby(pd.to_datetime(b["ChargePeriodStart"].str.slice(0, 10)))["BilledCost"].sum().asfreq("D")
+            y = (
+                b.groupby(pd.to_datetime(b["ChargePeriodStart"].str.slice(0, 10)))["BilledCost"]
+                .sum()
+                .asfreq("D")
+            )
             comparison[f"synthetic_{scenario}_last30d"] = series_stats(y.iloc[-30:], window=7)
         pd.DataFrame(comparison).T.to_csv(OUT / "real_vs_synthetic_30d.csv")
     (OUT / "summary.json").write_text(json.dumps({
@@ -141,10 +153,14 @@ def main() -> None:
 
     # ---- plots
     fig, axes = plt.subplots(len(examples), 1, figsize=(11, 2.3 * len(examples)), sharex=True)
-    for ax, (scenario, (ds, svc)) in zip(axes, examples.items(), strict=True):
+    for ax, (scenario, (_ds, svc)) in zip(axes, examples.items(), strict=True):
         tot = svc.sum(axis=1)
         ax.plot(tot.index, tot.values, color="#4d4d4d", lw=0.8)
-        ax.set_title(f"{scenario} (seed {CFG['seeds']['analysis'][0]}): daily Usage cost", fontsize=9, loc="left")
+        ax.set_title(
+            f"{scenario} (seed {CFG['seeds']['analysis'][0]}): daily Usage cost",
+            fontsize=9,
+            loc="left",
+        )
         ax.grid(alpha=0.2)
     fig.tight_layout()
     fig.savefig(OUT / "daily_totals_by_scenario.png", dpi=120)
@@ -153,10 +169,26 @@ def main() -> None:
     fig, ax = plt.subplots(figsize=(7, 4))
     for i, (scenario, (_, svc)) in enumerate(examples.items()):
         rem = np.log(decompose(svc.sum(axis=1))[2].dropna())
-        ax.hist(rem * 100, bins=60, histtype="step", lw=1.5, color=COLORS[i], label=scenario, density=True)
+        ax.hist(
+            rem * 100,
+            bins=60,
+            histtype="step",
+            lw=1.5,
+            color=COLORS[i],
+            label=scenario,
+            density=True,
+        )
     if real is not None:
         rem = np.log(decompose(real, 7)[2].dropna())
-        ax.hist(rem * 100, bins=15, histtype="step", lw=2, color="black", label="real AWS sample (30 d)", density=True)
+        ax.hist(
+            rem * 100,
+            bins=15,
+            histtype="step",
+            lw=2,
+            color="black",
+            label="real AWS sample (30 d)",
+            density=True,
+        )
     ax.set_xlabel("remainder after trend & weekly pattern (%)")
     ax.set_ylabel("density")
     ax.set_xlim(-60, 60)
@@ -169,7 +201,12 @@ def main() -> None:
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     for ax, scenario in zip(axes, ["reference", "B_variable"], strict=True):
         svc = examples[scenario][1]
-        rems = pd.DataFrame({c.replace("Amazon ", "").replace("AWS ", ""): np.log(decompose(svc[c])[2]) for c in svc.columns}).dropna()
+        rems = pd.DataFrame(
+            {
+                c.replace("Amazon ", "").replace("AWS ", ""): np.log(decompose(svc[c])[2])
+                for c in svc.columns
+            }
+        ).dropna()
         c = rems.corr()
         im = ax.imshow(c, vmin=-1, vmax=1, cmap="RdBu_r")
         ax.set_xticks(range(len(c)), c.columns, rotation=45, ha="right", fontsize=8)
@@ -181,15 +218,31 @@ def main() -> None:
 
     if real is not None:
         fig, ax = plt.subplots(figsize=(9, 3.5))
-        ax.plot(range(30), real.values / real.mean(), color="black", lw=2, label="real AWS (FOCUS sample, Sep 2024)")
+        ax.plot(
+            range(30),
+            real.values / real.mean(),
+            color="black",
+            lw=2,
+            label="real AWS (FOCUS sample, Sep 2024)",
+        )
         for i, (scenario, (_, svc)) in enumerate(examples.items()):
             t = svc.sum(axis=1).iloc[-30:]
-            ax.plot(range(30), t.values / t.mean(), color=COLORS[i], lw=1.2, label=f"synthetic {scenario}")
+            ax.plot(
+                range(30),
+                t.values / t.mean(),
+                color=COLORS[i],
+                lw=1.2,
+                label=f"synthetic {scenario}",
+            )
         ax.set_xlabel("day")
         ax.set_ylabel("cost / 30-day mean")
         ax.legend(fontsize=7, ncol=2)
         ax.grid(alpha=0.2)
-        ax.set_title("30 days of daily cost, normalised: real sample vs synthetic scenarios", fontsize=10, loc="left")
+        ax.set_title(
+            "30 days of daily cost, normalised: real sample vs synthetic scenarios",
+            fontsize=10,
+            loc="left",
+        )
         fig.tight_layout()
         fig.savefig(OUT / "real_vs_synthetic_30d.png", dpi=120)
         plt.close(fig)

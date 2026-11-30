@@ -1,0 +1,7 @@
+method,size_bucket,events,recall
+residual,small(<10%),7,0.14285714285714285
+residual,medium(10-30%),22,0.5
+residual,large(>30%),30,0.9333333333333333
+rolling,small(<10%),7,0.14285714285714285
+rolling,medium(10-30%),28,0.6428571428571429
+rolling,large(>30%),37,0.9459459459459459

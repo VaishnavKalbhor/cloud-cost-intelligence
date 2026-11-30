@@ -135,7 +135,17 @@ SERVICES = (
 )
 
 NEW_SERVICE = ServiceSpec(
-    "Amazon SageMaker", "AI and Machine Learning", "Notebook / Training Job", "ml-", "Hours", 0.25, 4, (20, 60), 0.5, 0.9, 0.08
+    "Amazon SageMaker",
+    "AI and Machine Learning",
+    "Notebook / Training Job",
+    "ml-",
+    "Hours",
+    0.25,
+    4,
+    (20, 60),
+    0.5,
+    0.9,
+    0.08,
 )  # only introduced in scenario C
 ALL_SPECS = {s.name: s for s in (*SERVICES, NEW_SERVICE)}
 
@@ -384,7 +394,10 @@ def _billing_frame(resource_ids, service_names, resources_lookup: pd.DataFrame, 
     env = meta["environment"].fillna("unknown").to_numpy()
     region = meta["region_id"].fillna("eu-central-1").to_numpy()
     month = charge_start.to_period("M").to_timestamp()
-    tags = [json.dumps({"department": d, "environment": e}) if d != "Unallocated" else "{}" for d, e in zip(dept, env, strict=True)]
+    tags = [
+        json.dumps({"department": d, "environment": e}) if d != "Unallocated" else "{}"
+        for d, e in zip(dept, env, strict=True)
+    ]
     return pd.DataFrame({
         "BillingAccountId": "123456789012",
         "BillingAccountName": "Synthetic Org",
@@ -443,19 +456,32 @@ def generate(
     resources = base_resources
     if cfg.structural_changes:
         launch = dates[sc.new_service_launch_day(len(dates), srng)]
-        resources = pd.concat([base_resources, _new_service_resources(srng, launch)], ignore_index=True)
+        resources = pd.concat(
+            [base_resources, _new_service_resources(srng, launch)], ignore_index=True
+        )
 
     expected = _expected_cost_matrix(resources, dates, start_ts)
-    noise_sd = cfg.noise_scale * np.array(
-        [
-            ALL_SPECS[svc].noise * (1.6 if env == "dev" else 1.0)
-            for svc, env in zip(resources["service_name"], resources["environment"], strict=True)
-        ]
-    )[:, None]
+    noise_sd = (
+        cfg.noise_scale
+        * np.array(
+            [
+                ALL_SPECS[svc].noise * (1.6 if env == "dev" else 1.0)
+                for svc, env in zip(
+                    resources["service_name"], resources["environment"], strict=True
+                )
+            ]
+        )[:, None]
+    )
     if cfg.structural_changes:  # keep the reference noise stream for the original resources
         n0 = len(base_resources)
-        noise = rng.lognormal(mean=-0.5 * noise_sd[:n0] ** 2, sigma=noise_sd[:n0], size=(n0, len(dates)))
-        extra = srng.lognormal(mean=-0.5 * noise_sd[n0:] ** 2, sigma=noise_sd[n0:], size=(len(resources) - n0, len(dates)))
+        noise = rng.lognormal(
+            mean=-0.5 * noise_sd[:n0] ** 2, sigma=noise_sd[:n0], size=(n0, len(dates))
+        )
+        extra = srng.lognormal(
+            mean=-0.5 * noise_sd[n0:] ** 2,
+            sigma=noise_sd[n0:],
+            size=(len(resources) - n0, len(dates)),
+        )
         noise = np.vstack([noise, extra])
     else:
         noise = rng.lognormal(mean=-0.5 * noise_sd**2, sigma=noise_sd, size=expected.shape)

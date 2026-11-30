@@ -1,25 +1,35 @@
-"""Spending anomaly detection with a seasonality-aware robust z-score.
+"""Spending anomaly detection: two simple, comparable approaches.
 
-For each service and day t:
+A) Rolling statistical detector (`method="rolling"`) - for each service and day t:
 
     expected_t = median(cost_{t-7}, cost_{t-14}, cost_{t-21}, cost_{t-28})   # same weekday
-                 x calendar factor (month-end uplift learned from history)
-    residual_t = cost_t - expected_t - median(residuals over the previous `mad_window` days)
-    scale_t    = 1.4826 * MAD(residuals over the previous `mad_window` days)
-    robust_z   = residual_t / scale_t
+                 x month-end uplift learned from the previous 180 days
+                 + median of the previous `mad_window` residuals              # growth bias
+    scale_t    = 1.4826 * MAD(previous `mad_window` residuals)
+    z_t        = (cost_t - expected_t) / scale_t
 
-A day is flagged when robust_z > threshold AND the absolute excess exceeds a minimum
-amount (so tiny services don't generate noise). Newly launched services are not scored
-until they have `warmup_days` of history. Only past data is used for day t, so the
-detector can run daily in production. Medians/MAD are robust to the anomalies themselves.
+B) Forecast-residual detector (`method="residual"`): Prophet is refitted every `refit_days`
+   on all data *before* the refit date and forecasts the next `refit_days`; residuals are
+   calibrated the same way (median/MAD of the previous `mad_window` out-of-sample residuals).
+
+Both are two-sided (spikes and drops) and use only data available before day t. A day is
+flagged when |z| > z_threshold AND |cost - expected| > max(min_abs, min_rel * expected).
+Newly launched services are not scored for `warmup_days` (A) / `min_history` days (B).
+Ground-truth labels are never used here; see anomaly/evaluation.py.
 """
 
 from __future__ import annotations
+
+import logging
 
 import numpy as np
 import pandas as pd
 
 from ccip import config
+
+
+def _mad(x: np.ndarray) -> float:
+    return float(np.median(np.abs(x - np.median(x))))
 
 
 def _same_weekday_median(s: pd.Series) -> pd.Series:
@@ -36,67 +46,108 @@ def _month_end_factor(s: pd.Series, base: pd.Series, window: int = 180) -> pd.Se
     return pd.Series(np.where(month_end, factor.fillna(1.0), 1.0), index=s.index)
 
 
+def _calibrate(s: pd.Series, raw_expected: pd.Series, mad_window: int) -> pd.DataFrame:
+    resid = s - raw_expected
+    past = resid.shift(1).rolling(mad_window, min_periods=28)
+    expected = raw_expected + past.median()
+    scale = (1.4826 * past.apply(_mad, raw=True)).clip(lower=max(1e-6, 0.01 * float(s.median())))
+    dev = s - expected
+    return pd.DataFrame(
+        {"cost": s, "expected_cost": expected, "deviation": dev, "robust_z": dev / scale}
+    )
+
+
+def _first_active(s: pd.Series) -> pd.Timestamp:
+    active = s.to_numpy() > 0
+    return s.index[int(np.argmax(active))] if active.any() else s.index[-1]
+
+
 def score_series(s: pd.Series, cfg: config.AnomalyConfig | None = None) -> pd.DataFrame:
+    """Approach A: rolling same-weekday median / MAD."""
     cfg = cfg or config.SETTINGS.anomaly
     s = s.asfreq("D").fillna(0.0)
     base = _same_weekday_median(s)
-    expected = base * _month_end_factor(s, base)
-    resid = s - expected
-    past = resid.shift(1).rolling(cfg.mad_window, min_periods=28)
-    # Centre on the recent median residual: removes the systematic lag of the same-weekday
-    # baseline when spend is growing (otherwise steady growth looks like excess spend).
-    bias = past.median()
-    mad = past.apply(lambda x: np.median(np.abs(x - np.median(x))), raw=True)
-    expected = expected + bias
-    resid = s - expected
-    scale = (1.4826 * mad).clip(lower=max(1e-6, 0.01 * float(s.median())))
-    z = resid / scale
-    out = pd.DataFrame({"cost": s, "expected_cost": expected, "deviation": resid, "robust_z": z})
-    # Warm-up per segment: a newly launched service has no baseline yet ("new spend",
-    # handled separately from anomalies), so only score once it has `warmup_days` history.
-    active = s.to_numpy() > 0
-    first_active = s.index[int(np.argmax(active))] if active.any() else s.index[-1]
-    out["scorable"] = (out.index >= first_active + pd.Timedelta(days=cfg.warmup_days)) & out[
+    out = _calibrate(s, base * _month_end_factor(s, base), cfg.mad_window)
+    out["scorable"] = (out.index >= _first_active(s) + pd.Timedelta(days=cfg.warmup_days)) & out[
         "robust_z"
     ].notna()
     out["is_anomaly"] = flag(out, cfg.z_threshold, cfg.min_abs_deviation)
     return out
 
 
-def flag(scored: pd.DataFrame, z_threshold: float, min_abs_deviation: float) -> pd.Series:
-    """Apply thresholds to scored days (used for the dashboard slider and threshold sweeps)."""
+def score_series_residual(s: pd.Series, refit_days: int = 28, min_history: int = 120,
+                          mad_window: int = 56, cfg: config.AnomalyConfig | None = None) -> pd.DataFrame:  # fmt: skip
+    """Approach B: out-of-sample Prophet forecast residuals, refitted every `refit_days`."""
+    from ccip.forecasting.models import ProphetModel
+
+    logging.getLogger("cmdstanpy").setLevel(logging.WARNING)
+    cfg = cfg or config.SETTINGS.anomaly
+    s = s.asfreq("D").fillna(0.0)
+    start = _first_active(s)
+    pred = pd.Series(np.nan, index=s.index)
+    t = start + pd.Timedelta(days=min_history)
+    while t <= s.index[-1]:
+        train = s[(s.index >= start) & (s.index < t)]
+        fc = (
+            ProphetModel(changepoint_prior_scale=0.05)
+            .fit(train)
+            .predict(refit_days)
+            .set_index("ds")["yhat"]
+        )
+        fc = fc[fc.index <= s.index[-1]]
+        pred.loc[fc.index] = fc.to_numpy()
+        t += pd.Timedelta(days=refit_days)
+    out = _calibrate(s, pred, mad_window)
+    out["scorable"] = out["robust_z"].notna()
+    out["is_anomaly"] = flag(out, cfg.z_threshold, cfg.min_abs_deviation)
+    return out
+
+
+def flag(
+    scored: pd.DataFrame,
+    z_threshold: float,
+    min_abs_deviation: float,
+    min_rel_deviation: float = 0.0,
+) -> pd.Series:
+    """Two-sided thresholding of scored days (dashboard slider, threshold comparison)."""
+    floor = np.maximum(min_abs_deviation, min_rel_deviation * scored["expected_cost"].abs())
     return (
         (
             scored["scorable"]
-            & (scored["robust_z"] > z_threshold)
-            & (scored["deviation"] > min_abs_deviation)
+            & (scored["robust_z"].abs() > z_threshold)
+            & (scored["deviation"].abs() > floor)
         )
         .fillna(False)
         .astype(bool)
     )
 
 
-def detect(
-    daily_cost: pd.DataFrame, by: str = "service_name", cfg: config.AnomalyConfig | None = None
-) -> pd.DataFrame:
-    """Score every segment of gold_daily_cost. Returns all scored days (flag in `is_anomaly`)."""
+def detect(daily_cost: pd.DataFrame, by: str = "service_name", cfg: config.AnomalyConfig | None = None,
+           method: str = "rolling", **kwargs) -> pd.DataFrame:  # fmt: skip
+    """Score every segment of Usage cost. Returns all scored days (flag in `is_anomaly`)."""
+    if "charge_category" in daily_cost.columns:
+        daily_cost = daily_cost[daily_cost["charge_category"] == "Usage"]
     series = daily_cost.groupby(["charge_date", by])["cost"].sum().unstack(by).fillna(0.0)
+    scorer = score_series if method == "rolling" else score_series_residual
     frames = []
     for seg in series.columns:
-        scored = score_series(series[seg], cfg)
+        scored = scorer(series[seg], cfg=cfg, **kwargs)
         scored[by] = seg
         frames.append(scored.reset_index(names="charge_date"))
-    return pd.concat(frames, ignore_index=True)
+    out = pd.concat(frames, ignore_index=True)
+    out["direction"] = np.where(out["deviation"] >= 0, "up", "down")
+    return out
 
 
 def attribute_drivers(anomalies: pd.DataFrame, billing: pd.DataFrame) -> pd.DataFrame:
-    """For each flagged service-day, find the resource with the largest jump vs its own
+    """For each flagged service-day, the resource with the largest change vs its own
     same-weekday median over the previous 4 weeks (the likely root cause)."""
     if anomalies.empty:
         return anomalies.assign(
             driver_resource_id=pd.Series(dtype=str), driver_excess=pd.Series(dtype=float)
         )
-    res_daily = billing.groupby(["resource_id", "service_name", "charge_date"])["billed_cost"].sum()
+    b = billing[billing["charge_category"] == "Usage"] if "charge_category" in billing else billing
+    res_daily = b.groupby(["resource_id", "service_name", "charge_date"])["billed_cost"].sum()
     drivers = []
     for row in anomalies.itertuples():
         day = row.charge_date
@@ -108,45 +159,10 @@ def attribute_drivers(anomalies: pd.DataFrame, billing: pd.DataFrame) -> pd.Data
             continue
         sub = sub[sub.index.get_level_values("charge_date").isin(window)].unstack("charge_date")
         sub = sub.reindex(columns=window).fillna(0.0)
-        excess = sub[day] - sub[window[1:]].median(axis=1)
-        drivers.append((excess.idxmax(), float(excess.max())))
+        change = sub[day] - sub[window[1:]].median(axis=1)
+        idx = change.abs().idxmax() if len(change) else None
+        drivers.append((idx, float(change[idx]) if idx is not None else np.nan))
     out = anomalies.copy()
     out["driver_resource_id"] = [d[0] for d in drivers]
     out["driver_excess"] = [d[1] for d in drivers]
     return out
-
-
-def evaluate(
-    flags: pd.DataFrame, labels: pd.DataFrame, by: str = "service_name"
-) -> dict[str, float]:
-    """Event-level recall and day-level precision against injected ground-truth labels."""
-    truth_days = set()
-    events = []
-    for r in labels.itertuples():
-        days = pd.date_range(r.start_date, r.end_date, freq="D")
-        events.append({(d, getattr(r, by)) for d in days})
-        truth_days |= events[-1]
-    flagged = {(pd.Timestamp(r.charge_date), getattr(r, by)) for r in flags.itertuples()}
-    hits = [bool(e & flagged) for e in events]
-    detected_events = sum(hits)
-    missed = labels.loc[[not h for h in hits]]
-    tp_days = len(flagged & truth_days)
-    precision = tp_days / len(flagged) if flagged else float("nan")
-    recall = detected_events / len(events) if events else float("nan")
-    f1 = 2 * precision * recall / (precision + recall) if precision and recall else 0.0
-    return {
-        "labelled_events": len(events),
-        "detected_events": detected_events,
-        "flagged_days": len(flagged),
-        "true_positive_days": tp_days,
-        "false_positive_days": len(flagged) - tp_days,
-        "precision": round(precision, 4),
-        "event_recall": round(recall, 4),
-        "f1": round(f1, 4),
-        "missed_events": [
-            f"{r.start_date:%Y-%m-%d} {getattr(r, by)} (+{r.extra_cost_per_day:.0f} EUR/day)"
-            if "extra_cost_per_day" in labels.columns
-            else f"{r.start_date:%Y-%m-%d} {getattr(r, by)}"
-            for r in missed.itertuples()
-        ],
-    }

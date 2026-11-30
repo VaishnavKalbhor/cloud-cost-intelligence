@@ -1,12 +1,30 @@
 """Pandas implementation of the medallion pipeline (local engine).
 
-Mirrors spark_pipeline.py + sql/transformations.sql exactly, so the project can be run
-on a laptop without Java/Spark (PySpark on Windows needs extra Hadoop binaries).
-tests/test_pipeline_parity.py asserts both engines produce the same Gold tables.
+Mirrors spark_pipeline.py + sql/transformations.sql, so the project can be run on a laptop
+without Java/Spark. tests/test_pipeline_parity.py checks both engines agree and
+tests/test_pipeline.py checks both against hand-calculated expected values.
+
+Silver rules (identical in both engines, documented in docs/experimental_methodology.md):
+1. Type and normalise: trim strings, upper-case currency, canonical ChargeCategory case,
+   timestamps parsed as UTC.
+2. Quarantine invalid rows with a reason: missing/unparseable charge period, missing service,
+   unparseable BilledCost, currency not a 3-letter ISO code.
+3. Impute missing RegionId from resource metadata, RegionName from observed id->name pairs.
+4. De-duplicate: two rows are duplicates when *every column of the raw record* is equal after
+   light normalisation (trim, empty -> null, upper-case currency, canonical ChargeCategory).
+   All source columns count, not only the ones Silver keeps - an earlier version keyed on the
+   Silver columns and wrongly removed 34% of a real Microsoft FOCUS export whose rows differ
+   only in columns Silver drops. Ingestion metadata (_source_file, _ingested_at,
+   x_IngestionDate) is excluded, so a record re-delivered in a later export is a duplicate;
+   the earliest ingestion date is kept. Genuinely identical repeated charges are
+   indistinguishable from re-ingestion and would be collapsed - a documented limitation.
+5. Currency separation: rows not in the base currency are quarantined (never summed together).
+6. Credits, refunds and other charge categories are kept; Gold separates Usage from net cost.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -16,11 +34,17 @@ from ccip import config
 from ccip.io import write_table
 
 SILVER_BILLING_COLUMNS = [
-    "charge_date", "billing_month", "sub_account_id", "provider_name", "charge_category",
-    "service_category", "service_name", "region_id", "region_name", "resource_id",
-    "resource_type", "consumed_quantity", "consumed_unit", "billed_cost", "effective_cost",
-    "currency",
+    "charge_period_start", "charge_date", "billing_month", "ingestion_date", "row_id", "sub_account_id",
+    "provider_name", "charge_category", "charge_description", "service_category", "service_name", "sku_id",
+    "region_id", "region_name", "resource_id", "resource_type", "consumed_quantity", "consumed_unit",
+    "billed_cost", "effective_cost", "currency",
 ]  # fmt: skip
+INGESTION_METADATA = ("_source_file", "_ingested_at", "x_IngestionDate")
+
+
+def record_columns(columns) -> list[str]:
+    """Raw columns that identify a billing record (everything except ingestion metadata)."""
+    return sorted(c for c in columns if c not in INGESTION_METADATA)
 
 
 def _clean_str(s: pd.Series) -> pd.Series:
@@ -28,8 +52,23 @@ def _clean_str(s: pd.Series) -> pd.Series:
     return s.mask(s == "")
 
 
-def _to_date(s: pd.Series) -> pd.Series:
-    return pd.to_datetime(s, errors="coerce").dt.normalize()
+def _to_ts(s: pd.Series) -> pd.Series:
+    return pd.to_datetime(s, errors="coerce", utc=True, format="ISO8601").dt.tz_localize(None)
+
+
+def _col(df: pd.DataFrame, name: str) -> pd.Series:
+    return df[name] if name in df.columns else pd.Series(pd.NA, index=df.index, dtype="string")
+
+
+def base_currency_from(counts: pd.Series) -> str:
+    """Configured base currency, else the most frequent one (ties broken alphabetically)."""
+    configured = os.environ.get("CCIP_BASE_CURRENCY")
+    if configured:
+        return configured.upper()
+    if counts.empty:
+        return "EUR"
+    top = counts[counts == counts.max()].index
+    return str(sorted(top)[0])
 
 
 def build_bronze(raw_dir: Path) -> dict[str, pd.DataFrame]:
@@ -56,14 +95,8 @@ def build_bronze(raw_dir: Path) -> dict[str, pd.DataFrame]:
     }
 
 
-def build_silver(
-    bronze: dict[str, pd.DataFrame],
-) -> tuple[dict[str, pd.DataFrame], dict[str, int | str]]:
-    raw = bronze["bronze_billing"]
-    dq: dict[str, int | str] = {"bronze_billing_rows": len(raw)}
-
-    r = bronze["bronze_resources"]
-    resources = pd.DataFrame(
+def _resources(r: pd.DataFrame) -> pd.DataFrame:
+    out = pd.DataFrame(
         {
             "resource_id": _clean_str(r["resource_id"]),
             "resource_name": _clean_str(r["resource_name"]),
@@ -73,68 +106,115 @@ def build_silver(
             "environment": _clean_str(r["environment"]).str.lower(),
             "cost_center": _clean_str(r["cost_center"]),
             "region_id": _clean_str(r["region_id"]),
-            "created_date": _to_date(r["created_date"]),
-            "decommissioned_date": _to_date(r["decommissioned_date"]),
+            "created_date": _to_ts(r["created_date"]).dt.normalize(),
+            "decommissioned_date": _to_ts(r["decommissioned_date"]).dt.normalize(),
         }
     )
-    resources = resources[resources["resource_id"].notna()].drop_duplicates("resource_id")
+    return out[out["resource_id"].notna()].drop_duplicates("resource_id")
 
+
+def build_silver(bronze: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], dict]:
+    raw = bronze["bronze_billing"]
+    resources = _resources(bronze["bronze_resources"])
+    cps = _to_ts(_col(raw, "ChargePeriodStart"))
+    norm = raw[record_columns(raw.columns)].apply(_clean_str)
+    for c, f in (("BillingCurrency", str.upper), ("ChargeCategory", str.title)):
+        if c in norm:
+            norm[c] = norm[c].map(lambda v, f=f: f(v) if isinstance(v, str) else v)
     b = pd.DataFrame(
         {
-            "charge_date": _to_date(raw["ChargePeriodStart"]),
-            "billing_month": _to_date(raw["BillingPeriodStart"]),
-            "sub_account_id": _clean_str(raw["SubAccountId"]),
-            "provider_name": _clean_str(raw["ProviderName"]),
-            "charge_category": _clean_str(raw["ChargeCategory"]),
-            "service_category": _clean_str(raw["ServiceCategory"]),
-            "service_name": _clean_str(raw["ServiceName"]),
-            "region_id": _clean_str(raw["RegionId"]),
-            "region_name": _clean_str(raw["RegionName"]),
-            "resource_id": _clean_str(raw["ResourceId"]),
-            "resource_type": _clean_str(raw["ResourceType"]),
-            "consumed_quantity": pd.to_numeric(raw["ConsumedQuantity"], errors="coerce"),
-            "consumed_unit": _clean_str(raw["ConsumedUnit"]),
-            "billed_cost": pd.to_numeric(raw["BilledCost"], errors="coerce"),
-            "effective_cost": pd.to_numeric(raw["EffectiveCost"], errors="coerce"),
-            "currency": _clean_str(raw["BillingCurrency"]).str.upper(),
+            "charge_period_start": cps,
+            "charge_date": cps.dt.normalize(),
+            "billing_month": _to_ts(_col(raw, "BillingPeriodStart")).dt.normalize(),
+            "ingestion_date": _to_ts(_col(raw, "x_IngestionDate")).dt.normalize(),
+            "row_id": _clean_str(_col(raw, "Id")),
+            "sub_account_id": _clean_str(_col(raw, "SubAccountId")),
+            "provider_name": _clean_str(_col(raw, "ProviderName")),
+            "charge_category": _clean_str(_col(raw, "ChargeCategory")).str.title(),
+            "charge_description": _clean_str(_col(raw, "ChargeDescription")),
+            "service_category": _clean_str(_col(raw, "ServiceCategory")),
+            "service_name": _clean_str(_col(raw, "ServiceName")),
+            "sku_id": _clean_str(_col(raw, "SkuId")),
+            "region_id": _clean_str(_col(raw, "RegionId")),
+            "region_name": _clean_str(_col(raw, "RegionName")),
+            "resource_id": _clean_str(_col(raw, "ResourceId")),
+            "resource_type": _clean_str(_col(raw, "ResourceType")),
+            "consumed_quantity": pd.to_numeric(_col(raw, "ConsumedQuantity"), errors="coerce"),
+            "consumed_unit": _clean_str(_col(raw, "ConsumedUnit")),
+            "billed_cost": pd.to_numeric(_col(raw, "BilledCost"), errors="coerce"),
+            "effective_cost": pd.to_numeric(_col(raw, "EffectiveCost"), errors="coerce"),
+            "currency": _clean_str(_col(raw, "BillingCurrency")).str.upper(),
+            "_record_key": pd.util.hash_pandas_object(norm, index=False).to_numpy()
+            if len(norm.columns)
+            else 0,
         }
     )
-    valid = b[
-        b["charge_date"].notna()
-        & b["resource_id"].notna()
-        & b["service_name"].notna()
-        & b["billed_cost"].notna()
-    ].copy()
-    dq["invalid_rows_dropped"] = len(b) - len(valid)
-    dq["region_missing_before_imputation"] = int(valid["region_id"].isna().sum())
+    valid_ccy = b["currency"].fillna("").str.fullmatch(r"[A-Z]{3}")
+    reason = np.select(
+        [b["charge_date"].isna(), b["service_name"].isna(), b["billed_cost"].isna(), ~valid_ccy],
+        [
+            "invalid_charge_period",
+            "missing_service_name",
+            "invalid_billed_cost",
+            "invalid_currency",
+        ],
+        default="",
+    )
+    quarantine = b[reason != ""].assign(quarantine_reason=reason[reason != ""])
+    valid = b[reason == ""].copy()
 
+    region_missing_before = int(valid["region_id"].isna().sum())
     res_region = resources.set_index("resource_id")["region_id"]
     valid["region_id"] = valid["region_id"].fillna(valid["resource_id"].map(res_region))
     names = (
-        valid.dropna(subset=["region_id", "region_name"])
-        .groupby("region_id")["region_name"]
-        .first()
+        valid.dropna(subset=["region_id", "region_name"]).groupby("region_id")["region_name"].min()
     )
     valid["region_name"] = valid["region_name"].fillna(valid["region_id"].map(names))
-    dq["region_missing_after_imputation"] = int(valid["region_id"].isna().sum())
 
-    deduped = valid.drop_duplicates()
-    dq["duplicate_rows_removed"] = len(valid) - len(deduped)
+    before = len(valid)
+    cost_before = valid.groupby("currency")["billed_cost"].sum()
+    valid = valid.sort_values("ingestion_date", na_position="last").drop_duplicates(
+        "_record_key", keep="first"
+    )
+    duplicate_cost = (cost_before - valid.groupby("currency")["billed_cost"].sum()).fillna(0.0)
 
-    counts = deduped["currency"].value_counts()
-    base_currency = str(counts.index[0]) if len(counts) else "EUR"
-    billing = deduped[deduped["currency"] == base_currency]
-    dq["base_currency"] = base_currency
-    dq["foreign_currency_rows_dropped"] = int(counts.iloc[1:].sum())
-    dq["negative_cost_rows"] = int((billing["billed_cost"] < 0).sum())
-    billing = billing[SILVER_BILLING_COLUMNS].reset_index(drop=True)
-    dq["silver_billing_rows"] = len(billing)
+    counts = valid["currency"].value_counts()
+    base = base_currency_from(counts)
+    foreign = valid[valid["currency"] != base].assign(quarantine_reason="non_base_currency")
+    billing = valid[valid["currency"] == base][SILVER_BILLING_COLUMNS]
+    billing = billing.sort_values(
+        ["charge_period_start", "service_name", "resource_id"], na_position="first"
+    )
+    quarantine = pd.concat([quarantine, foreign], ignore_index=True)[
+        SILVER_BILLING_COLUMNS + ["quarantine_reason"]
+    ]
+
+    dq = {
+        "bronze_billing_rows": len(raw),
+        "silver_billing_rows": len(billing),
+        "quarantined_rows": len(quarantine),
+        "quarantine_reasons": {
+            k: int(v)
+            for k, v in quarantine["quarantine_reason"].value_counts().sort_index().items()
+        },
+        "duplicate_rows_removed": before - len(valid),
+        "region_missing_before_imputation": region_missing_before,
+        "region_missing_after_imputation": int(billing["region_id"].isna().sum()),
+        "base_currency": base,
+        "charge_categories": {
+            k: int(v) for k, v in billing["charge_category"].value_counts().sort_index().items()
+        },
+        "negative_cost_rows": int((billing["billed_cost"] < 0).sum()),
+    }
+    dq["reconciliation"] = reconcile(
+        b, billing, quarantine, duplicate_cost, base, dq["duplicate_rows_removed"]
+    )
 
     bu = bronze["bronze_budgets"]
     budgets = pd.DataFrame(
         {
             "department": _clean_str(bu["department"]),
-            "month": _to_date(bu["month"]),
+            "month": _to_ts(bu["month"]).dt.normalize(),
             "allocated_budget": pd.to_numeric(bu["allocated_budget"], errors="coerce"),
             "currency": _clean_str(bu["currency"]).str.upper(),
         }
@@ -142,7 +222,45 @@ def build_silver(
     budgets = budgets[budgets["department"].notna() & budgets["month"].notna()].drop_duplicates(
         ["department", "month"]
     )
-    return {"silver_billing": billing, "silver_resources": resources, "silver_budgets": budgets}, dq
+    silver = {
+        "silver_billing": billing.reset_index(drop=True),
+        "silver_resources": resources.reset_index(drop=True),
+        "silver_budgets": budgets.reset_index(drop=True),
+        "silver_quarantine": quarantine.reset_index(drop=True),
+    }
+    return silver, dq
+
+
+def reconcile(typed: pd.DataFrame, billing: pd.DataFrame, quarantine: pd.DataFrame,
+              duplicate_cost: pd.Series, base: str, duplicates: int) -> dict:  # fmt: skip
+    """Rows: bronze = silver + quarantine + duplicates. Cost (per currency, parseable rows):
+    bronze = silver + quarantine + removed duplicates."""
+    rows_ok = len(typed) == len(billing) + len(quarantine) + duplicates
+    bronze_cost = typed.groupby(typed["currency"].fillna("<invalid>"))["billed_cost"].sum()
+    accounted = (
+        billing.groupby("currency")["billed_cost"].sum()
+        .add(quarantine.groupby(quarantine["currency"].fillna("<invalid>"))["billed_cost"].sum(), fill_value=0.0)
+        .add(duplicate_cost, fill_value=0.0)
+    )  # fmt: skip
+    diff = bronze_cost.sub(accounted, fill_value=0.0)
+    return {
+        "rows_balanced": bool(rows_ok),
+        "cost_balanced": bool((diff.abs() < 0.01).all()),
+        "bronze_cost_by_currency": {k: round(float(v), 4) for k, v in bronze_cost.items()},
+        "silver_cost": round(float(billing["billed_cost"].sum()), 4),
+        "silver_currency": base,
+        "quarantined_cost_by_currency": {
+            k: round(float(v), 4)
+            for k, v in quarantine.groupby(quarantine["currency"].fillna("<invalid>"))[
+                "billed_cost"
+            ]
+            .sum()
+            .items()
+        },
+        "duplicate_cost_removed_by_currency": {
+            k: round(float(v), 4) for k, v in duplicate_cost.items() if abs(v) > 1e-6
+        },
+    }
 
 
 def _round(s: pd.Series, n: int) -> pd.Series:
@@ -165,6 +283,8 @@ def build_gold(silver: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
 
     keys = [
         "charge_date",
+        "provider_name",
+        "charge_category",
         "service_name",
         "service_category",
         "department",
@@ -174,21 +294,37 @@ def build_gold(silver: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     daily = (
         enriched.groupby(keys, dropna=False)
         .agg(cost=("billed_cost", "sum"), usage_quantity=("consumed_quantity", "sum"),
-             resource_count=("resource_id", "nunique"))
+             _qty_n=("consumed_quantity", "count"), resource_count=("resource_id", "nunique"))
         .reset_index()
     )  # fmt: skip
+    # SQL semantics: SUM over only-NULL values is NULL (e.g. credits have no quantity)
+    daily["usage_quantity"] = daily["usage_quantity"].where(daily.pop("_qty_n") > 0)
     daily["cost"] = _round(daily["cost"], 4)
     daily["usage_quantity"] = _round(daily["usage_quantity"], 4)
 
-    total = daily.groupby("charge_date", as_index=False)["cost"].sum()
+    is_usage = daily["charge_category"] == "Usage"
+    total = (
+        daily.assign(usage=daily["cost"].where(is_usage, 0.0))
+        .groupby("charge_date", as_index=False)
+        .agg(cost=("usage", "sum"), net_cost=("cost", "sum"))
+    )
     total["cost"] = _round(total["cost"], 4)
+    total["net_cost"] = _round(total["net_cost"], 4)
 
-    daily["month"] = daily["charge_date"].dt.to_period("M").dt.to_timestamp()
+    usage = daily[is_usage].copy()
+    usage["month"] = usage["charge_date"].dt.to_period("M").dt.to_timestamp()
+    net = daily.assign(month=daily["charge_date"].dt.to_period("M").dt.to_timestamp())
     spend = (
-        daily.groupby(["month", "department"], as_index=False)["cost"]
+        usage.groupby(["month", "department"], as_index=False)["cost"]
         .sum()
         .rename(columns={"cost": "actual_cost"})
     )
+    net_spend = (
+        net.groupby(["month", "department"], as_index=False)["cost"]
+        .sum()
+        .rename(columns={"cost": "net_cost"})
+    )
+    spend = spend.merge(net_spend, on=["month", "department"], how="outer")
     md = spend.merge(
         budgets[["month", "department", "allocated_budget"]],
         on=["month", "department"],
@@ -199,11 +335,13 @@ def build_gold(silver: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
         100.0 * md["actual_cost"] / md["allocated_budget"].replace(0, np.nan), 2
     )
     md["actual_cost"] = _round(md["actual_cost"], 2)
+    md["net_cost"] = _round(md["net_cost"], 2)
     md = md[
         [
             "month",
             "department",
             "actual_cost",
+            "net_cost",
             "allocated_budget",
             "variance",
             "budget_utilisation_pct",
@@ -211,22 +349,22 @@ def build_gold(silver: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     ]
 
     ms = (
-        daily.groupby(["month", "service_name"], as_index=False)["cost"]
+        usage.groupby(["month", "service_name"], as_index=False)["cost"]
         .sum()
         .sort_values(["service_name", "month"])
     )
     prev = ms.groupby("service_name")["cost"].shift(1)
     ms["mom_growth_pct"] = _round(100.0 * (ms["cost"] - prev) / prev.replace(0, np.nan), 2)
     ms["cost"] = _round(ms["cost"], 2)
-    daily = daily.drop(columns="month")
 
+    eu = enriched[(enriched["charge_category"] == "Usage") & enriched["resource_id"].notna()].copy()
     max_date = billing["charge_date"].max()
-    enriched["resource_name"] = enriched["resource_name"].fillna(enriched["resource_id"])
-    enriched["_last30"] = np.where(
-        enriched["charge_date"] > max_date - pd.Timedelta(days=30), enriched["billed_cost"], 0.0
+    eu["resource_name"] = eu["resource_name"].fillna(eu["resource_id"])
+    eu["_last30"] = np.where(
+        eu["charge_date"] > max_date - pd.Timedelta(days=30), eu["billed_cost"], 0.0
     )
     rc = (
-        enriched.groupby(["resource_id", "resource_name", "service_name", "department", "environment"], dropna=False)
+        eu.groupby(["resource_id", "resource_name", "service_name", "department", "environment"], dropna=False)
         .agg(first_seen=("charge_date", "min"), last_seen=("charge_date", "max"),
              total_cost=("billed_cost", "sum"), last_30d_cost=("_last30", "sum"))
         .reset_index()
@@ -243,7 +381,7 @@ def build_gold(silver: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     }
 
 
-def run(raw_dir: Path, out_dir: Path) -> dict[str, int | str]:
+def run(raw_dir: Path, out_dir: Path) -> dict:
     bronze = build_bronze(raw_dir)
     silver, dq = build_silver(bronze)
     gold = build_gold(silver)

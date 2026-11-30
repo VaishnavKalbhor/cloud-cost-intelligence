@@ -13,12 +13,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pandas as pd
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql import types as T
 
 from ccip import config
 from ccip.pipeline import sql as sqlutil
+from ccip.pipeline.pandas_pipeline import SILVER_BILLING_COLUMNS, base_currency_from, record_columns
 
 BUDGET_SCHEMA = T.StructType(
     [
@@ -50,6 +52,8 @@ def _read_csv(spark: SparkSession, path: str) -> DataFrame:
     return (
         spark.read.option("header", True)
         .option("inferSchema", False)  # bronze keeps raw strings; typing happens in silver
+        .option("escape", '"')  # RFC 4180 quoting (e.g. JSON in the FOCUS Tags column)
+        .option("multiLine", True)
         .csv(path)
         .withColumn("_source_file", F.col("_metadata.file_path"))
         .withColumn("_ingested_at", F.current_timestamp())
@@ -71,15 +75,29 @@ def build_bronze(spark: SparkSession, raw_dir: str | Path) -> dict[str, DataFram
 
 
 # --------------------------------------------------------------------------- Silver
-def _clean_str(col: str) -> F.Column:
-    c = F.trim(F.col(col))
+def _clean_str(col: str | F.Column) -> F.Column:
+    c = F.trim(F.col(col) if isinstance(col, str) else col)
     return F.when(c == "", None).otherwise(c)
 
 
-def build_silver(bronze: dict[str, DataFrame]) -> tuple[dict[str, DataFrame], dict[str, int | str]]:
-    """Clean and conform bronze data. Returns (tables, data-quality report)."""
-    raw_billing = bronze["bronze_billing"]
-    dq: dict[str, int | str] = {"bronze_billing_rows": raw_billing.count()}
+def _raw(df: DataFrame, name: str, kind: str = "string") -> F.Column:
+    """Typed raw column; malformed values become NULL (and are then quarantined) instead of
+    failing the job under ANSI mode. Absent optional columns are NULL."""
+    if name not in df.columns:
+        return F.lit(None).cast(
+            "timestamp" if kind == "ts" else "double" if kind == "num" else "string"
+        )
+    if kind == "ts":  # ISO 8601 incl. trailing 'Z'; session time zone is UTC
+        return F.expr(f"try_to_timestamp(nullif(trim(`{name}`), ''))")
+    if kind == "num":
+        return F.expr(f"try_cast(nullif(trim(`{name}`), '') AS DOUBLE)")
+    return _clean_str(name)
+
+
+def build_silver(bronze: dict[str, DataFrame]) -> tuple[dict[str, DataFrame], dict]:
+    """Clean and conform bronze data (same rules as pandas_pipeline - see its docstring)."""
+    raw = bronze["bronze_billing"]
+    n_bronze = raw.count()
 
     resources = (
         bronze["bronze_resources"]
@@ -92,50 +110,67 @@ def build_silver(bronze: dict[str, DataFrame]) -> tuple[dict[str, DataFrame], di
             F.lower(_clean_str("environment")).alias("environment"),
             _clean_str("cost_center").alias("cost_center"),
             _clean_str("region_id").alias("region_id"),
-            F.to_date("created_date").alias("created_date"),
-            F.to_date("decommissioned_date").alias("decommissioned_date"),
+            F.to_date(_raw(bronze["bronze_resources"], "created_date", "ts")).alias("created_date"),
+            F.to_date(_raw(bronze["bronze_resources"], "decommissioned_date", "ts")).alias(
+                "decommissioned_date"
+            ),
         )
         .where(F.col("resource_id").isNotNull())
         .dropDuplicates(["resource_id"])
     )
 
-    typed = raw_billing.select(
-        F.to_date("ChargePeriodStart").alias("charge_date"),
-        F.to_date("BillingPeriodStart").alias("billing_month"),
-        _clean_str("SubAccountId").alias("sub_account_id"),
-        _clean_str("ProviderName").alias("provider_name"),
-        _clean_str("ChargeCategory").alias("charge_category"),
-        _clean_str("ServiceCategory").alias("service_category"),
-        _clean_str("ServiceName").alias("service_name"),
-        _clean_str("RegionId").alias("region_id"),
-        _clean_str("RegionName").alias("region_name"),
-        _clean_str("ResourceId").alias("resource_id"),
-        _clean_str("ResourceType").alias("resource_type"),
-        F.col("ConsumedQuantity").cast("double").alias("consumed_quantity"),
-        _clean_str("ConsumedUnit").alias("consumed_unit"),
-        F.col("BilledCost").cast("double").alias("billed_cost"),
-        F.col("EffectiveCost").cast("double").alias("effective_cost"),
-        F.upper(_clean_str("BillingCurrency")).alias("currency"),
-    )
+    cps = _raw(raw, "ChargePeriodStart", "ts")
 
-    valid = typed.where(
-        F.col("charge_date").isNotNull()
-        & F.col("resource_id").isNotNull()
-        & F.col("service_name").isNotNull()
-        & F.col("billed_cost").isNotNull()
-    )
-    dq["invalid_rows_dropped"] = dq["bronze_billing_rows"] - valid.count()
-    dq["region_missing_before_imputation"] = valid.where(F.col("region_id").isNull()).count()
+    def _norm(c: str) -> F.Column:
+        v = _clean_str(c)
+        v = F.upper(v) if c == "BillingCurrency" else F.initcap(v) if c == "ChargeCategory" else v
+        return F.coalesce(v, F.lit("\u0000"))  # distinguish NULL from empty
 
-    # Impute missing region from resource metadata, region name from observed id->name pairs
+    record_key = F.sha2(
+        F.concat_ws("\u0001", *[_norm(c) for c in record_columns(raw.columns)]), 256
+    )
+    typed = raw.select(
+        cps.alias("charge_period_start"),
+        F.to_date(cps).alias("charge_date"),
+        F.to_date(_raw(raw, "BillingPeriodStart", "ts")).alias("billing_month"),
+        F.to_date(_raw(raw, "x_IngestionDate", "ts")).alias("ingestion_date"),
+        _raw(raw, "Id").alias("row_id"),
+        _raw(raw, "SubAccountId").alias("sub_account_id"),
+        _raw(raw, "ProviderName").alias("provider_name"),
+        F.initcap(_raw(raw, "ChargeCategory")).alias("charge_category"),
+        _raw(raw, "ChargeDescription").alias("charge_description"),
+        _raw(raw, "ServiceCategory").alias("service_category"),
+        _raw(raw, "ServiceName").alias("service_name"),
+        _raw(raw, "SkuId").alias("sku_id"),
+        _raw(raw, "RegionId").alias("region_id"),
+        _raw(raw, "RegionName").alias("region_name"),
+        _raw(raw, "ResourceId").alias("resource_id"),
+        _raw(raw, "ResourceType").alias("resource_type"),
+        _raw(raw, "ConsumedQuantity", "num").alias("consumed_quantity"),
+        _raw(raw, "ConsumedUnit").alias("consumed_unit"),
+        _raw(raw, "BilledCost", "num").alias("billed_cost"),
+        _raw(raw, "EffectiveCost", "num").alias("effective_cost"),
+        F.upper(_raw(raw, "BillingCurrency")).alias("currency"),
+        record_key.alias("_record_key"),
+    )
+    reason = (
+        F.when(F.col("charge_date").isNull(), "invalid_charge_period")
+        .when(F.col("service_name").isNull(), "missing_service_name")
+        .when(F.col("billed_cost").isNull(), "invalid_billed_cost")
+        .when(~F.coalesce(F.col("currency").rlike("^[A-Z]{3}$"), F.lit(False)), "invalid_currency")
+    )
+    typed = typed.withColumn("quarantine_reason", reason)
+    invalid = typed.where(F.col("quarantine_reason").isNotNull())
+    valid = typed.where(F.col("quarantine_reason").isNull()).drop("quarantine_reason")
+    region_missing_before = valid.where(F.col("region_id").isNull()).count()
+
     region_names = (
         valid.where(F.col("region_id").isNotNull() & F.col("region_name").isNotNull())
         .groupBy("region_id")
-        .agg(F.first("region_name", ignorenulls=True).alias("_region_name"))
+        .agg(F.min("region_name").alias("_region_name"))
     )
     imputed = (
-        valid.alias("b")
-        .join(
+        valid.join(
             resources.select("resource_id", F.col("region_id").alias("_res_region")),
             "resource_id",
             "left",
@@ -146,46 +181,105 @@ def build_silver(bronze: dict[str, DataFrame]) -> tuple[dict[str, DataFrame], di
         .withColumn("region_name", F.coalesce("region_name", "_region_name"))
         .drop("_region_name")
     )
-    dq["region_missing_after_imputation"] = imputed.where(F.col("region_id").isNull()).count()
+    n_before = imputed.count()
+    cost_before = {
+        r["currency"]: r["c"]
+        for r in imputed.groupBy("currency").agg(F.sum("billed_cost").alias("c")).collect()
+    }
+    # duplicate = identical normalised raw record; keep the earliest ingestion date
+    keep = [c for c in SILVER_BILLING_COLUMNS if c != "ingestion_date"]
+    deduped = imputed.groupBy("_record_key", *keep).agg(
+        F.min("ingestion_date").alias("ingestion_date")
+    )
+    n_after = deduped.count()
+    cost_after = {
+        r["currency"]: r["c"]
+        for r in deduped.groupBy("currency").agg(F.sum("billed_cost").alias("c")).collect()
+    }
 
-    before_dedup = imputed.count()
-    deduped = imputed.dropDuplicates()
-    dq["duplicate_rows_removed"] = before_dedup - deduped.count()
+    counts = pd.Series(
+        {r["currency"]: r["count"] for r in deduped.groupBy("currency").count().collect()},
+        dtype="int64",
+    )
+    base = base_currency_from(counts)
+    billing = deduped.where(F.col("currency") == base).select(*SILVER_BILLING_COLUMNS)
+    foreign = deduped.where(F.col("currency") != base).withColumn(
+        "quarantine_reason", F.lit("non_base_currency")
+    )
+    quarantine = invalid.select(*SILVER_BILLING_COLUMNS, "quarantine_reason").unionByName(
+        foreign.select(*SILVER_BILLING_COLUMNS, "quarantine_reason")
+    )
 
-    currency_counts = deduped.groupBy("currency").count().orderBy(F.desc("count")).collect()
-    base_currency = currency_counts[0]["currency"] if currency_counts else "EUR"
-    billing = deduped.where(F.col("currency") == base_currency)
-    dq["base_currency"] = base_currency
-    dq["foreign_currency_rows_dropped"] = sum(r["count"] for r in currency_counts[1:])
-    dq["negative_cost_rows"] = billing.where(F.col("billed_cost") < 0).count()
-    columns = [
-        "charge_date", "billing_month", "sub_account_id", "provider_name", "charge_category",
-        "service_category", "service_name", "region_id", "region_name", "resource_id",
-        "resource_type", "consumed_quantity", "consumed_unit", "billed_cost", "effective_cost",
-        "currency",
-    ]  # fmt: skip
-    billing = billing.select(*columns)
-    dq["silver_billing_rows"] = billing.count()
+    # data-quality report + reconciliation (collected to the driver: small aggregates only)
+    q_pdf = (
+        quarantine.groupBy("quarantine_reason", "currency")
+        .agg(F.count("*").alias("n"), F.sum("billed_cost").alias("c"))
+        .toPandas()
+    )
+    bronze_cost = typed.groupBy("currency").agg(F.sum("billed_cost").alias("c")).toPandas()
+    n_silver = billing.count()
+    n_quarantine = int(q_pdf["n"].sum()) if len(q_pdf) else 0
+    silver_cost = billing.agg(F.sum("billed_cost")).first()[0] or 0.0
+    dup_cost = {k: (cost_before.get(k) or 0.0) - (cost_after.get(k) or 0.0) for k in cost_before}
+    bronze_by = {
+        (k if k is not None else "<invalid>"): float(v or 0.0)
+        for k, v in zip(bronze_cost["currency"], bronze_cost["c"], strict=True)
+    }
+    q_by: dict[str, float] = {}
+    for r in q_pdf.itertuples():
+        key = r.currency if isinstance(r.currency, str) else "<invalid>"
+        q_by[key] = q_by.get(key, 0.0) + (0.0 if pd.isna(r.c) else float(r.c))
+    accounted = dict(q_by)
+    accounted[base] = accounted.get(base, 0.0) + float(silver_cost)
+    for k, v in dup_cost.items():
+        accounted[k] = accounted.get(k, 0.0) + float(v)
+    dq = {
+        "bronze_billing_rows": n_bronze,
+        "silver_billing_rows": n_silver,
+        "quarantined_rows": n_quarantine,
+        "quarantine_reasons": {k: int(v) for k, v in q_pdf.groupby("quarantine_reason")["n"].sum().sort_index().items()} if len(q_pdf) else {},
+        "duplicate_rows_removed": n_before - n_after,
+        "region_missing_before_imputation": region_missing_before,
+        "region_missing_after_imputation": billing.where(F.col("region_id").isNull()).count(),
+        "base_currency": base,
+        "charge_categories": {r["charge_category"]: int(r["count"]) for r in billing.groupBy("charge_category").count().orderBy("charge_category").collect()},
+        "negative_cost_rows": billing.where(F.col("billed_cost") < 0).count(),
+        "reconciliation": {
+            "rows_balanced": n_bronze == n_silver + n_quarantine + (n_before - n_after),
+            "cost_balanced": all(abs(bronze_by.get(k, 0.0) - accounted.get(k, 0.0)) < 0.01 for k in set(bronze_by) | set(accounted)),
+            "bronze_cost_by_currency": {k: round(v, 4) for k, v in bronze_by.items()},
+            "silver_cost": round(float(silver_cost), 4),
+            "silver_currency": base,
+            "quarantined_cost_by_currency": {k: round(v, 4) for k, v in q_by.items()},
+            "duplicate_cost_removed_by_currency": {k: round(float(v), 4) for k, v in dup_cost.items() if abs(v) > 1e-6},
+        },
+    }  # fmt: skip
 
     budgets = (
         bronze["bronze_budgets"]
         .select(
             _clean_str("department").alias("department"),
-            F.to_date("month").alias("month"),
-            F.col("allocated_budget").cast("double").alias("allocated_budget"),
+            F.to_date(_raw(bronze["bronze_budgets"], "month", "ts")).alias("month"),
+            _raw(bronze["bronze_budgets"], "allocated_budget", "num").alias("allocated_budget"),
             F.upper(_clean_str("currency")).alias("currency"),
         )
         .where(F.col("department").isNotNull() & F.col("month").isNotNull())
         .dropDuplicates(["department", "month"])
     )
-    return {"silver_billing": billing, "silver_resources": resources, "silver_budgets": budgets}, dq
+    silver = {
+        "silver_billing": billing,
+        "silver_resources": resources,
+        "silver_budgets": budgets,
+        "silver_quarantine": quarantine,
+    }
+    return silver, dq
 
 
 # --------------------------------------------------------------------------- Gold
 def build_gold(spark: SparkSession, silver: dict[str, DataFrame]) -> dict[str, DataFrame]:
     """Register silver as temp views and run sql/transformations.sql."""
-    for name, df in silver.items():
-        df.createOrReplaceTempView(name)
+    for name in ("silver_billing", "silver_resources", "silver_budgets"):
+        silver[name].createOrReplaceTempView(name)
     for stmt in sqlutil.statements(sqlutil.load("transformations.sql")):
         spark.sql(stmt)
     return {name: spark.table(name) for name in config.GOLD_TABLES}
