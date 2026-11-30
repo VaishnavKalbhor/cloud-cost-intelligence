@@ -11,7 +11,7 @@
   "best_params": {
     "seasonal_naive": {},
     "xgboost": {
-      "max_depth": 4,
+      "max_depth": 3,
       "learning_rate": 0.08,
       "n_estimators": 300
     },
@@ -29,291 +29,120 @@
     {
       "model": "prophet",
       "horizon": 7,
-      "mae": 20.897,
-      "rmse": 31.2399,
-      "wape": 0.0122,
-      "total_spend_ape": 0.0103,
+      "mae": 20.4876,
+      "rmse": 30.8227,
+      "wape": 0.012,
+      "bias": -0.0018,
+      "cumulative_ape": 0.0018,
+      "total_spend_ape": 0.01,
       "n_folds": 6
     },
     {
       "model": "prophet",
       "horizon": 30,
-      "mae": 24.73,
-      "rmse": 45.4858,
-      "wape": 0.0141,
-      "total_spend_ape": 0.0081,
+      "mae": 24.0716,
+      "rmse": 45.3177,
+      "wape": 0.0137,
+      "bias": -0.0049,
+      "cumulative_ape": 0.0049,
+      "total_spend_ape": 0.0083,
       "n_folds": 6
     },
     {
       "model": "prophet",
       "horizon": 90,
-      "mae": 26.9767,
-      "rmse": 48.6335,
-      "wape": 0.0151,
-      "total_spend_ape": 0.0059,
+      "mae": 25.6014,
+      "rmse": 48.3229,
+      "wape": 0.0143,
+      "bias": -0.0054,
+      "cumulative_ape": 0.0054,
+      "total_spend_ape": 0.0065,
       "n_folds": 6
     },
     {
       "model": "seasonal_naive",
       "horizon": 7,
-      "mae": 91.6341,
-      "rmse": 123.7067,
+      "mae": 91.5267,
+      "rmse": 123.6197,
       "wape": 0.0535,
-      "total_spend_ape": 0.042,
+      "bias": 0.0422,
+      "cumulative_ape": 0.0422,
+      "total_spend_ape": 0.0419,
       "n_folds": 6
     },
     {
       "model": "seasonal_naive",
       "horizon": 30,
-      "mae": 98.7416,
-      "rmse": 127.7364,
+      "mae": 98.7827,
+      "rmse": 127.8818,
       "wape": 0.0564,
-      "total_spend_ape": 0.0196,
+      "bias": 0.0191,
+      "cumulative_ape": 0.0191,
+      "total_spend_ape": 0.0198,
       "n_folds": 6
     },
     {
       "model": "seasonal_naive",
       "horizon": 90,
-      "mae": 101.548,
-      "rmse": 122.8269,
+      "mae": 101.6388,
+      "rmse": 122.9842,
       "wape": 0.0568,
-      "total_spend_ape": 0.0085,
+      "bias": -0.0025,
+      "cumulative_ape": 0.0025,
+      "total_spend_ape": 0.0086,
       "n_folds": 6
     },
     {
       "model": "xgboost",
       "horizon": 7,
-      "mae": 28.4751,
-      "rmse": 44.738,
-      "wape": 0.0166,
-      "total_spend_ape": 0.0136,
+      "mae": 28.1422,
+      "rmse": 36.3887,
+      "wape": 0.0164,
+      "bias": 0.0082,
+      "cumulative_ape": 0.0082,
+      "total_spend_ape": 0.0107,
       "n_folds": 6
     },
     {
       "model": "xgboost",
       "horizon": 30,
-      "mae": 48.7284,
-      "rmse": 74.3793,
-      "wape": 0.0278,
-      "total_spend_ape": 0.0207,
+      "mae": 51.9066,
+      "rmse": 76.6266,
+      "wape": 0.0296,
+      "bias": 0.0118,
+      "cumulative_ape": 0.0118,
+      "total_spend_ape": 0.0228,
       "n_folds": 6
     },
     {
       "model": "xgboost",
       "horizon": 90,
-      "mae": 99.1791,
-      "rmse": 145.6272,
-      "wape": 0.0554,
-      "total_spend_ape": 0.0485,
+      "mae": 95.844,
+      "rmse": 132.7708,
+      "wape": 0.0536,
+      "bias": 0.0365,
+      "cumulative_ape": 0.0365,
+      "total_spend_ape": 0.0488,
       "n_folds": 6
     }
   ],
   "anomaly_evaluation": {
-    "labelled_events": 14,
-    "detected_events": 13,
-    "flagged_days": 27,
-    "true_positive_days": 26,
-    "false_positive_days": 1,
-    "precision": 0.963,
-    "event_recall": 0.9286,
-    "f1": 0.9455,
-    "missed_events": [
-      "2025-09-18 Amazon EC2 (+48 EUR/day)"
-    ],
-    "threshold_sweep": [
-      {
-        "z_threshold": 3.0,
-        "min_abs_deviation": 25.0,
-        "labelled_events": 14,
-        "detected_events": 13,
-        "flagged_days": 49,
-        "true_positive_days": 27,
-        "false_positive_days": 22,
-        "precision": 0.551,
-        "event_recall": 0.9286,
-        "f1": 0.6916,
-        "missed_events": [
-          "2025-09-18 Amazon EC2 (+48 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 3.0,
-        "min_abs_deviation": 50.0,
-        "labelled_events": 14,
-        "detected_events": 13,
-        "flagged_days": 27,
-        "true_positive_days": 26,
-        "false_positive_days": 1,
-        "precision": 0.963,
-        "event_recall": 0.9286,
-        "f1": 0.9455,
-        "missed_events": [
-          "2025-09-18 Amazon EC2 (+48 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 3.0,
-        "min_abs_deviation": 100.0,
-        "labelled_events": 14,
-        "detected_events": 10,
-        "flagged_days": 20,
-        "true_positive_days": 20,
-        "false_positive_days": 0,
-        "precision": 1.0,
-        "event_recall": 0.7143,
-        "f1": 0.8333,
-        "missed_events": [
-          "2025-07-06 AWS Lambda (+73 EUR/day)",
-          "2025-08-24 AWS Lambda (+51 EUR/day)",
-          "2025-09-18 Amazon EC2 (+48 EUR/day)",
-          "2026-03-25 Amazon S3 (+68 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 4.0,
-        "min_abs_deviation": 25.0,
-        "labelled_events": 14,
-        "detected_events": 13,
-        "flagged_days": 44,
-        "true_positive_days": 27,
-        "false_positive_days": 17,
-        "precision": 0.6136,
-        "event_recall": 0.9286,
-        "f1": 0.7389,
-        "missed_events": [
-          "2025-09-18 Amazon EC2 (+48 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 4.0,
-        "min_abs_deviation": 50.0,
-        "labelled_events": 14,
-        "detected_events": 13,
-        "flagged_days": 27,
-        "true_positive_days": 26,
-        "false_positive_days": 1,
-        "precision": 0.963,
-        "event_recall": 0.9286,
-        "f1": 0.9455,
-        "missed_events": [
-          "2025-09-18 Amazon EC2 (+48 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 4.0,
-        "min_abs_deviation": 100.0,
-        "labelled_events": 14,
-        "detected_events": 10,
-        "flagged_days": 20,
-        "true_positive_days": 20,
-        "false_positive_days": 0,
-        "precision": 1.0,
-        "event_recall": 0.7143,
-        "f1": 0.8333,
-        "missed_events": [
-          "2025-07-06 AWS Lambda (+73 EUR/day)",
-          "2025-08-24 AWS Lambda (+51 EUR/day)",
-          "2025-09-18 Amazon EC2 (+48 EUR/day)",
-          "2026-03-25 Amazon S3 (+68 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 6.0,
-        "min_abs_deviation": 25.0,
-        "labelled_events": 14,
-        "detected_events": 13,
-        "flagged_days": 34,
-        "true_positive_days": 27,
-        "false_positive_days": 7,
-        "precision": 0.7941,
-        "event_recall": 0.9286,
-        "f1": 0.8561,
-        "missed_events": [
-          "2025-09-18 Amazon EC2 (+48 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 6.0,
-        "min_abs_deviation": 50.0,
-        "labelled_events": 14,
-        "detected_events": 13,
-        "flagged_days": 27,
-        "true_positive_days": 26,
-        "false_positive_days": 1,
-        "precision": 0.963,
-        "event_recall": 0.9286,
-        "f1": 0.9455,
-        "missed_events": [
-          "2025-09-18 Amazon EC2 (+48 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 6.0,
-        "min_abs_deviation": 100.0,
-        "labelled_events": 14,
-        "detected_events": 10,
-        "flagged_days": 20,
-        "true_positive_days": 20,
-        "false_positive_days": 0,
-        "precision": 1.0,
-        "event_recall": 0.7143,
-        "f1": 0.8333,
-        "missed_events": [
-          "2025-07-06 AWS Lambda (+73 EUR/day)",
-          "2025-08-24 AWS Lambda (+51 EUR/day)",
-          "2025-09-18 Amazon EC2 (+48 EUR/day)",
-          "2026-03-25 Amazon S3 (+68 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 10.0,
-        "min_abs_deviation": 25.0,
-        "labelled_events": 14,
-        "detected_events": 13,
-        "flagged_days": 27,
-        "true_positive_days": 27,
-        "false_positive_days": 0,
-        "precision": 1.0,
-        "event_recall": 0.9286,
-        "f1": 0.963,
-        "missed_events": [
-          "2025-09-18 Amazon EC2 (+48 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 10.0,
-        "min_abs_deviation": 50.0,
-        "labelled_events": 14,
-        "detected_events": 13,
-        "flagged_days": 26,
-        "true_positive_days": 26,
-        "false_positive_days": 0,
-        "precision": 1.0,
-        "event_recall": 0.9286,
-        "f1": 0.963,
-        "missed_events": [
-          "2025-09-18 Amazon EC2 (+48 EUR/day)"
-        ]
-      },
-      {
-        "z_threshold": 10.0,
-        "min_abs_deviation": 100.0,
-        "labelled_events": 14,
-        "detected_events": 10,
-        "flagged_days": 20,
-        "true_positive_days": 20,
-        "false_positive_days": 0,
-        "precision": 1.0,
-        "event_recall": 0.7143,
-        "f1": 0.8333,
-        "missed_events": [
-          "2025-07-06 AWS Lambda (+73 EUR/day)",
-          "2025-08-24 AWS Lambda (+51 EUR/day)",
-          "2025-09-18 Amazon EC2 (+48 EUR/day)",
-          "2026-03-25 Amazon S3 (+68 EUR/day)"
-        ]
-      }
-    ]
+    "events": 14,
+    "events_scorable": 14,
+    "events_detected": 13,
+    "event_recall": 0.9285714285714286,
+    "alert_episodes": 14,
+    "episode_precision": 0.9285714285714286,
+    "event_f1": 0.9285714285714286,
+    "false_alert_episodes": 1,
+    "false_alerts_per_month": 0.04712074303405573,
+    "false_alert_causes": {
+      "noise": 1
+    },
+    "day_precision": 0.9629629629629629,
+    "day_recall": 0.8666666666666667,
+    "false_positive_rate": 0.00026939655172413793,
+    "median_delay_days": 0.0
   },
-  "runtime_seconds": 27.0
+  "runtime_seconds": 23.7
 }

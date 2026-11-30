@@ -81,9 +81,9 @@
         ],
         "expected_columns_absent": [],
         "resources_derived": 44603,
-        "resources_with_department_tag": 29479
+        "resources_with_department_tag": 29478
       },
-      "pandas_seconds": 7.7,
+      "pandas_seconds": 7.3,
       "data_quality": {
         "bronze_billing_rows": 100000,
         "silver_billing_rows": 99996,
@@ -154,7 +154,7 @@
         "unallocated_usage_share": 0.0911
       },
       "spark_parity": {
-        "spark_seconds": 82.1,
+        "spark_seconds": 76.1,
         "dq_equal": true,
         "tables": {
           "gold_daily_total": {
@@ -168,7 +168,7 @@
             "max_abs_diff": 0.009999999999999787
           }
         },
-        "gold_daily_cost_total_diff": 0.0035999999995510734
+        "gold_daily_cost_total_diff": 0.0036000000002331944
       }
     },
     "microsoft_ea_focus_example": {
@@ -244,9 +244,9 @@
           "Id"
         ],
         "resources_derived": 642,
-        "resources_with_department_tag": 489
+        "resources_with_department_tag": 488
       },
-      "pandas_seconds": 16.9,
+      "pandas_seconds": 16.7,
       "data_quality": {
         "bronze_billing_rows": 135272,
         "silver_billing_rows": 135272,

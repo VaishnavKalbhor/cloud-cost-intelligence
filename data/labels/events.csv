@@ -1,0 +1,15 @@
+event_id,category,type,start_date,end_date,service_name,resource_id,department,magnitude_per_day,description
+E001,spending_anomaly,spike_1_3d,2025-03-29,2025-03-31,Amazon EC2,i-05885e8848,Engineering,254.71,Autoscaling group misconfiguration scaled out to max capacity
+E002,spending_anomaly,spike_1_3d,2025-04-14,2025-04-15,Amazon RDS,db-6ab942fc2a,Data Science,131.88,Accidental Multi-AZ upgrade on a non-prod database
+E003,spending_anomaly,spike_1_3d,2025-05-20,2025-05-20,Amazon CloudWatch,cw-48d7abb8fb,Operations,173.01,Debug-level logging enabled in production
+E004,spending_anomaly,spike_1_3d,2025-07-06,2025-07-08,AWS Lambda,fn-a3390358da,Engineering,73.46,Unbounded event source mapping after queue backlog
+E005,spending_anomaly,spike_1_3d,2025-08-24,2025-08-26,AWS Lambda,fn-7b89df3654,Engineering,50.54,Retry storm: function invoked recursively after a deployment
+E006,spending_anomaly,spike_1_3d,2025-09-04,2025-09-04,AWS Lambda,fn-5730f55862,Operations,367.22,Unbounded event source mapping after queue backlog
+E007,spending_anomaly,spike_1_3d,2025-09-18,2025-09-20,Amazon EC2,i-79c7cc4caf,Engineering,48.44,Forgotten GPU instance left running after an experiment
+E008,spending_anomaly,spike_1_3d,2025-10-25,2025-10-25,AWS Lambda,fn-5730f55862,Operations,122.12,Retry storm: function invoked recursively after a deployment
+E009,spending_anomaly,spike_1_3d,2026-03-25,2026-03-25,Amazon S3,s3-8e54032ef5,Engineering,68.17,Large cross-region replication job / egress burst
+E010,spending_anomaly,spike_1_3d,2026-06-10,2026-06-12,Amazon S3,s3-f0cacb9471,Data Science,157.59,Large cross-region replication job / egress burst
+E011,spending_anomaly,spike_1_3d,2026-07-16,2026-07-16,Amazon EC2,i-a4d45831c8,Data Science,163.89,Autoscaling group misconfiguration scaled out to max capacity
+E012,spending_anomaly,spike_1_3d,2026-08-18,2026-08-20,Amazon RDS,db-cdec9f7233,Engineering,278.76,Accidental Multi-AZ upgrade on a non-prod database
+E013,spending_anomaly,spike_1_3d,2026-08-28,2026-08-29,Amazon EC2,i-e710f35e72,Marketing,140.59,Forgotten GPU instance left running after an experiment
+E014,spending_anomaly,spike_1_3d,2026-11-14,2026-11-16,Amazon EKS,eks-7f35ed1138,Engineering,199.62,Runaway node pool after a failed cluster autoscaler rollout

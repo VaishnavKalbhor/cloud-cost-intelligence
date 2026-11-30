@@ -22,7 +22,9 @@ dbutils.library.restartPython()  # noqa: F821
 # COMMAND ----------
 
 dbutils.widgets.dropdown("source", "synthetic", ["synthetic", "uploaded"], "Raw data source")  # noqa: F821
+dbutils.widgets.dropdown("scenario", "reference", ["reference", "A_stable", "B_variable", "C_structural", "D_anomalies"], "Scenario")  # noqa: F821
 SOURCE = dbutils.widgets.get("source")  # noqa: F821
+SCENARIO = dbutils.widgets.get("scenario")  # noqa: F821
 
 # COMMAND ----------
 
@@ -49,8 +51,8 @@ from pathlib import Path
 if SOURCE == "synthetic":
     from ccip.data.synthetic import generate
 
-    ds = generate()
-    paths = ds.write_csv(Path(RAW_DIR))  # noqa: F821
+    ds = generate(scenario=SCENARIO)
+    paths = ds.write_csv(Path(RAW_DIR), Path(LABELS_DIR))  # noqa: F821  (labels kept apart)
     print(f"Generated {len(ds.billing):,} billing rows -> {RAW_DIR}")  # noqa: F821
 else:
     print("Using files already uploaded to", RAW_DIR)  # noqa: F821

@@ -16,8 +16,8 @@ def dataset():
 @pytest.fixture(scope="session")
 def raw_dir(tmp_path_factory, dataset):
     d = tmp_path_factory.mktemp("raw")
-    dataset.write_csv(d)
-    return d
+    dataset.write_csv(d / "raw", d / "labels")
+    return d / "raw"
 
 
 @pytest.fixture(scope="session")

@@ -1,0 +1,8 @@
+$ python scripts/run_notebooks_locally.py
+===== 01_ingestion.py =====
+===== 02_transformation.py =====
+===== 03_eda.py =====
+===== 04_forecasting.py =====
+===== 05_evaluation.py =====
+All notebooks executed successfully.
+exit=0

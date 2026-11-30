@@ -54,8 +54,11 @@ class BacktestConfig:
 
 @dataclass(frozen=True)
 class AnomalyConfig:
-    z_threshold: float = 4.0
-    min_abs_deviation: float = 50.0  # EUR/day; ignore tiny wobbles on small services
+    # Defaults = candidate "z5_abs50_rel10", selected on the selection seeds
+    # (results/anomaly/selected_thresholds.json) before the held-out evaluation.
+    z_threshold: float = 5.0
+    min_abs_deviation: float = 50.0  # currency/day
+    min_rel_deviation: float = 0.10  # and at least 10% of the expected daily cost
     mad_window: int = 56
     warmup_days: int = 35
 

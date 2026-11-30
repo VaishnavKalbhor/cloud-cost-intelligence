@@ -1,0 +1,60 @@
+15:25:57 - cmdstanpy - INFO - Chain [1] start processing
+15:25:57 - cmdstanpy - INFO - Chain [1] done processing
+15:25:57 - cmdstanpy - INFO - Chain [1] start processing
+15:25:57 - cmdstanpy - INFO - Chain [1] done processing
+C_structural  seed 1000: rolling 0.3s, residual 13.3s
+C_structural  seed 1001: rolling 0.3s, residual 12.8s
+C_structural  seed 1002: rolling 0.3s, residual 13.4s
+C_structural  seed 1003: rolling 0.3s, residual 12.8s
+C_structural  seed 1004: rolling 0.3s, residual 13.7s
+D_anomalies   seed 1000: rolling 0.2s, residual 11.6s
+D_anomalies   seed 1001: rolling 0.3s, residual 11.3s
+D_anomalies   seed 1002: rolling 0.2s, residual 12.4s
+D_anomalies   seed 1003: rolling 0.2s, residual 11.2s
+D_anomalies   seed 1004: rolling 0.2s, residual 12.2s
+  method      candidate  event_recall  episode_precision  event_f1  false_alerts_per_month  day_precision  day_recall  false_positive_rate  median_delay_days  fa_noise  fa_legitimate_change  fa_data_quality
+residual  k3_abs25_rel5         0.844              0.269     0.381                   1.786          0.283       0.796                0.039                0.0      22.2                   9.5              0.8
+residual       k4_abs50         0.761              0.424     0.513                   0.753          0.369       0.674                0.018                0.0       7.0                   5.9              0.8
+residual       k4_rel10         0.832              0.305     0.416                   1.593          0.277       0.773                0.035                0.0      22.2                   6.0              0.8
+residual k5_abs50_rel10         0.709              0.501     0.558                   0.489          0.458       0.638                0.011                0.0       4.5                   3.6              0.8
+ rolling  z3_abs25_rel5         0.856              0.297     0.430                   1.173          0.264       0.805                0.029                0.0      13.6                  10.4              0.9
+ rolling       z4_abs50         0.756              0.382     0.501                   0.679          0.334       0.689                0.016                0.0       6.1                   7.4              0.9
+ rolling       z4_rel10         0.862              0.327     0.465                   1.032          0.277       0.799                0.028                0.0      14.9                   6.1              0.9
+ rolling z5_abs50_rel10         0.719              0.501     0.578                   0.401          0.409       0.662                0.011                0.0       3.9                   3.7              0.9
+                       event_recall_mean  event_recall_std  episode_precision_mean  episode_precision_std  event_f1_mean  event_f1_std  false_alerts_per_month_mean  false_alerts_per_month_std  day_precision_mean  day_precision_std  day_recall_mean  day_recall_std  false_positive_rate_mean  false_positive_rate_std  median_delay_days_mean  median_delay_days_std  fa_noise_mean  fa_noise_std  fa_legitimate_change_mean  fa_legitimate_change_std  fa_data_quality_mean  fa_data_quality_std
+method   scenario                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+residual C_structural              0.751             0.088                   0.337                  0.115          0.457         0.118                        0.681                       0.366               0.179              0.081            0.679           0.078                     0.015                    0.007                     0.0                    0.0            7.2         6.419                        5.2                     1.789                   0.0                0.000
+         D_anomalies               0.667             0.105                   0.666                  0.094          0.659         0.067                        0.297                       0.138               0.738              0.099            0.596           0.157                     0.007                    0.004                     0.0                    0.0            1.8         2.683                        2.0                     0.707                   1.6                0.548
+rolling  C_structural              0.775             0.056                   0.438                  0.026          0.559         0.025                        0.377                       0.047               0.191              0.040            0.714           0.074                     0.012                    0.002                     0.0                    0.0            3.0         0.707                        5.0                     1.225                   0.0                0.000
+         D_anomalies               0.662             0.122                   0.564                  0.119          0.597         0.070                        0.424                       0.203               0.627              0.084            0.610           0.163                     0.010                    0.004                     0.0                    0.0            4.8         3.701                        2.4                     1.140                   1.8                0.447
+  method                    type  events  recall  median_delay
+residual accidental_provisioning      18   0.944           0.0
+residual                    drop      18   0.056           0.0
+residual             point_spike      19   0.842           0.0
+residual              spike_1_3d      35   0.743           0.0
+residual               sustained      20   0.800           0.0
+ rolling accidental_provisioning      20   0.950           0.0
+ rolling                    drop      20   0.100           0.0
+ rolling             point_spike      20   0.900           0.0
+ rolling              spike_1_3d      40   0.775           0.0
+ rolling               sustained      20   0.700           0.0
+  method    size_bucket  events  recall
+residual    small(<10%)      13   0.154
+residual medium(10-30%)      34   0.441
+residual    large(>30%)      63   0.937
+ rolling    small(<10%)      15   0.133
+ rolling medium(10-30%)      36   0.500
+ rolling    large(>30%)      69   0.928
+  method                     type  changes  mean_alert_days  max_alert_days
+residual       growth_rate_change        5              6.2              17
+residual     level_shift_decrease        5              1.8               9
+residual     level_shift_increase       10              5.5              17
+residual                migration       10             15.0              55
+residual              new_service        5              0.0               0
+residual weekend_behaviour_change        5              2.2               6
+ rolling       growth_rate_change        5              8.0              18
+ rolling     level_shift_decrease        5              5.4              18
+ rolling     level_shift_increase       10              8.4              16
+ rolling                migration       10             12.8              21
+ rolling              new_service        5              0.2               1
+ rolling weekend_behaviour_change        5              3.2               4

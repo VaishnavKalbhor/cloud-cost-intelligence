@@ -5,8 +5,10 @@
 -- =====================================================================
 
 -- name: monthly_spend_trend
+-- cost = Usage charges; net_cost = after credits, tax, adjustments, purchases
 SELECT CAST(date_trunc('MONTH', charge_date) AS DATE) AS month,
-       ROUND(SUM(cost), 2) AS cost
+       ROUND(SUM(cost), 2) AS cost,
+       ROUND(SUM(net_cost), 2) AS net_cost
 FROM {catalog}.{schema}.gold_daily_total
 GROUP BY 1
 ORDER BY 1;
@@ -16,14 +18,16 @@ SELECT service_name,
        ROUND(SUM(cost), 2) AS cost,
        ROUND(100.0 * SUM(cost) / SUM(SUM(cost)) OVER (), 2) AS share_pct
 FROM {catalog}.{schema}.gold_daily_cost
-WHERE charge_date > date_sub((SELECT MAX(charge_date) FROM {catalog}.{schema}.gold_daily_cost), 90)
+WHERE charge_category = 'Usage'
+  AND charge_date > date_sub((SELECT MAX(charge_date) FROM {catalog}.{schema}.gold_daily_cost), 90)
 GROUP BY service_name
 ORDER BY cost DESC;
 
 -- name: spend_by_department_and_environment
 SELECT department, environment, ROUND(SUM(cost), 2) AS cost
 FROM {catalog}.{schema}.gold_daily_cost
-WHERE charge_date > date_sub((SELECT MAX(charge_date) FROM {catalog}.{schema}.gold_daily_cost), 90)
+WHERE charge_category = 'Usage'
+  AND charge_date > date_sub((SELECT MAX(charge_date) FROM {catalog}.{schema}.gold_daily_cost), 90)
 GROUP BY department, environment
 ORDER BY cost DESC;
 
@@ -64,5 +68,13 @@ SELECT environment,
        ROUND(SUM(cost), 2) AS total_cost
 FROM {catalog}.{schema}.gold_daily_cost
 WHERE environment <> 'prod'
+  AND charge_category = 'Usage'
   AND charge_date > date_sub((SELECT MAX(charge_date) FROM {catalog}.{schema}.gold_daily_cost), 90)
 GROUP BY environment;
+
+-- name: non_usage_charges
+SELECT CAST(date_trunc('MONTH', charge_date) AS DATE) AS month, charge_category, ROUND(SUM(cost), 2) AS cost
+FROM {catalog}.{schema}.gold_daily_cost
+WHERE charge_category <> 'Usage'
+GROUP BY 1, 2
+ORDER BY 1, 2;

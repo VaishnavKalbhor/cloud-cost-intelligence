@@ -38,19 +38,30 @@ def _same_weekday_median(s: pd.Series) -> pd.Series:
 
 
 def _month_end_factor(s: pd.Series, base: pd.Series, window: int = 180) -> pd.Series:
-    """Trailing median ratio actual/base on month-end days (last 3 days of month)."""
+    """Month-end uplift (last 3 days of a month), learned from the previous `window` days as
+    median(actual/base on month-end days) / median(actual/base on other days).
+
+    Dividing by the ratio on normal days removes the trend lag of the same-weekday baseline,
+    which `_calibrate` already corrects; without it growth was corrected twice on month-end
+    days (bug found by tests/test_anomaly.py after the first held-out run, see docs).
+    """
     idx = pd.DatetimeIndex(s.index)
     month_end = pd.Series((idx.days_in_month - idx.day) <= 2, index=s.index)
-    ratio = (s / base).where(month_end)
-    factor = ratio.shift(1).rolling(window, min_periods=3).median()
-    return pd.Series(np.where(month_end, factor.fillna(1.0), 1.0), index=s.index)
+    ratio = (s / base).replace([np.inf, -np.inf], np.nan)
+    me = ratio.where(month_end).shift(1).rolling(window, min_periods=3).median()
+    normal = ratio.where(~month_end).shift(1).rolling(window, min_periods=7).median()
+    factor = (me / normal).fillna(1.0)
+    return pd.Series(np.where(month_end, factor, 1.0), index=s.index)
 
 
 def _calibrate(s: pd.Series, raw_expected: pd.Series, mad_window: int) -> pd.DataFrame:
     resid = s - raw_expected
     past = resid.shift(1).rolling(mad_window, min_periods=28)
     expected = raw_expected + past.median()
-    scale = (1.4826 * past.apply(_mad, raw=True)).clip(lower=max(1e-6, 0.01 * float(s.median())))
+    # floor for the scale: 1% of the typical level so far (expanding median of *past* days only;
+    # an earlier version used the median of the whole series, i.e. future data - found by tests)
+    floor = (0.01 * s.shift(1).expanding().median()).clip(lower=1e-6)
+    scale = np.maximum(1.4826 * past.apply(_mad, raw=True), floor)
     dev = s - expected
     return pd.DataFrame(
         {"cost": s, "expected_cost": expected, "deviation": dev, "robust_z": dev / scale}
@@ -71,7 +82,7 @@ def score_series(s: pd.Series, cfg: config.AnomalyConfig | None = None) -> pd.Da
     out["scorable"] = (out.index >= _first_active(s) + pd.Timedelta(days=cfg.warmup_days)) & out[
         "robust_z"
     ].notna()
-    out["is_anomaly"] = flag(out, cfg.z_threshold, cfg.min_abs_deviation)
+    out["is_anomaly"] = flag(out, cfg.z_threshold, cfg.min_abs_deviation, cfg.min_rel_deviation)
     return out
 
 
@@ -99,7 +110,7 @@ def score_series_residual(s: pd.Series, refit_days: int = 28, min_history: int =
         t += pd.Timedelta(days=refit_days)
     out = _calibrate(s, pred, mad_window)
     out["scorable"] = out["robust_z"].notna()
-    out["is_anomaly"] = flag(out, cfg.z_threshold, cfg.min_abs_deviation)
+    out["is_anomaly"] = flag(out, cfg.z_threshold, cfg.min_abs_deviation, cfg.min_rel_deviation)
     return out
 
 

@@ -1,0 +1,13 @@
+event_id,type,service_name,start,magnitude_per_day,relative_size,scorable,detected,delay_days,scenario,seed,method,size_bucket
+E027,drop,Amazon EC2,2026-03-31,-11.91,0.016777875856115416,True,False,,D_anomalies,1002,residual,small(<10%)
+E027,drop,Amazon EC2,2026-03-31,-11.91,0.016777875856115416,True,False,,D_anomalies,1002,rolling,small(<10%)
+E035,sustained,Amazon EC2,2026-06-17,46.04,0.04729322554847019,True,False,,D_anomalies,1004,rolling,small(<10%)
+E034,sustained,Amazon EC2,2026-05-29,36.63,0.048228323389670376,True,False,,D_anomalies,1001,rolling,small(<10%)
+E034,sustained,Amazon EC2,2026-05-29,36.63,0.048228323389670376,True,False,,D_anomalies,1001,residual,small(<10%)
+E005,drop,Amazon EC2,2025-03-08,-37.13,0.057113275406351416,True,False,,D_anomalies,1001,rolling,small(<10%)
+E008,drop,Amazon EC2,2025-05-15,-41.23,0.05941974450518687,True,False,,D_anomalies,1003,rolling,small(<10%)
+E009,spike_1_3d,Amazon EC2,2026-03-05,57.47,0.06261215810011157,True,False,,C_structural,1003,residual,small(<10%)
+E009,spike_1_3d,Amazon EC2,2026-03-05,57.47,0.06261215810011157,True,False,,C_structural,1003,rolling,small(<10%)
+E009,point_spike,Amazon EC2,2025-05-31,41.6,0.06590810556418883,True,False,,D_anomalies,1002,rolling,small(<10%)
+E009,point_spike,Amazon EC2,2025-05-31,41.6,0.06590810556418883,True,False,,D_anomalies,1002,residual,small(<10%)
+E039,drop,Amazon EC2,2026-08-17,-54.64,0.06948121982012834,True,False,,D_anomalies,1001,rolling,small(<10%)

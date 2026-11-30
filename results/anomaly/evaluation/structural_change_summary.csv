@@ -1,0 +1,13 @@
+method,type,changes,mean_alert_days,max_alert_days
+residual,growth_rate_change,5,6.2,17
+residual,level_shift_decrease,5,1.8,9
+residual,level_shift_increase,10,5.5,17
+residual,migration,10,15.0,55
+residual,new_service,5,0.0,0
+residual,weekend_behaviour_change,5,2.2,6
+rolling,growth_rate_change,5,7.8,18
+rolling,level_shift_decrease,5,5.2,17
+rolling,level_shift_increase,10,8.3,16
+rolling,migration,10,12.8,21
+rolling,new_service,5,0.0,0
+rolling,weekend_behaviour_change,5,3.4,4

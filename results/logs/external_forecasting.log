@@ -1,0 +1,10 @@
+ horizon          model  folds  wape_mean  wape_median  bias_mean  mae_mean
+       1     last_value     16     0.2357       0.1643     0.0213 1183.8685
+       1        prophet     16     0.2869       0.2518    -0.0190 1287.1445
+       1 seasonal_naive     16     0.4048       0.3574    -0.3238 2103.0178
+       7     last_value     10     0.3547       0.3148    -0.2121 2033.9292
+       7        prophet     10     0.2747       0.2913    -0.0533 1455.9889
+       7 seasonal_naive     10     0.3922       0.3764    -0.3211 2113.1553
+Empty DataFrame
+Columns: [y, yhat, residual, robust_z]
+Index: []

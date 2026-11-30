@@ -113,7 +113,10 @@ def main() -> None:
 
         for t, frame in {**silver, **gold}.items():
             write_table(frame, t, processed)
-        (processed / "metadata.json").write_text((raw_dir / "metadata.json").read_text())
+        source = json.loads((raw_dir / "metadata.json").read_text())
+        (processed / "run_metadata.json").write_text(
+            json.dumps({**source, "engine": "pandas", "data_quality": dq}, indent=2, default=str)
+        )
         entry = {"adapter_report": conv["report"], "pandas_seconds": round(elapsed, 1), "data_quality": dq,
                  "gold_summary": gold_summary(gold)}  # fmt: skip
         if name == "focus_sample_100k" and not args.no_spark:

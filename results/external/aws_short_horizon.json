@@ -1,0 +1,65 @@
+{
+  "series": "AWS Usage BilledCost, FOCUS 1.0 sample",
+  "days": 30,
+  "first": "2024-09-01",
+  "last": "2024-09-30",
+  "min_train_days": 14,
+  "xgboost": "not evaluated: needs >= 56 days of history",
+  "summary": [
+    {
+      "horizon": 1,
+      "model": "last_value",
+      "folds": 16,
+      "wape_mean": 0.2357,
+      "wape_median": 0.1643,
+      "bias_mean": 0.0213,
+      "mae_mean": 1183.8685
+    },
+    {
+      "horizon": 1,
+      "model": "prophet",
+      "folds": 16,
+      "wape_mean": 0.2869,
+      "wape_median": 0.2518,
+      "bias_mean": -0.019,
+      "mae_mean": 1287.1445
+    },
+    {
+      "horizon": 1,
+      "model": "seasonal_naive",
+      "folds": 16,
+      "wape_mean": 0.4048,
+      "wape_median": 0.3574,
+      "bias_mean": -0.3238,
+      "mae_mean": 2103.0178
+    },
+    {
+      "horizon": 7,
+      "model": "last_value",
+      "folds": 10,
+      "wape_mean": 0.3547,
+      "wape_median": 0.3148,
+      "bias_mean": -0.2121,
+      "mae_mean": 2033.9292
+    },
+    {
+      "horizon": 7,
+      "model": "prophet",
+      "folds": 10,
+      "wape_mean": 0.2747,
+      "wape_median": 0.2913,
+      "bias_mean": -0.0533,
+      "mae_mean": 1455.9889
+    },
+    {
+      "horizon": 7,
+      "model": "seasonal_naive",
+      "folds": 10,
+      "wape_mean": 0.3922,
+      "wape_median": 0.3764,
+      "bias_mean": -0.3211,
+      "mae_mean": 2113.1553
+    }
+  ],
+  "candidate_anomalies": 0
+}

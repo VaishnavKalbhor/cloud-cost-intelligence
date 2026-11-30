@@ -36,7 +36,7 @@ print("Exported to", PROCESSED_DIR)  # noqa: F821
 
 from ccip.train import run_training
 
-summary = run_training(Path(PROCESSED_DIR), Path(REPORTS_DIR), Path(RAW_DIR))  # noqa: F821
+summary = run_training(Path(PROCESSED_DIR), Path(REPORTS_DIR), Path(LABELS_DIR))  # noqa: F821
 print(summary["selected_model_per_horizon"])
 
 # COMMAND ----------
@@ -47,6 +47,7 @@ print(summary["selected_model_per_horizon"])
 
 ML_TABLES = ["ml_forecasts", "ml_backtest_metrics", "ml_backtest_predictions", "ml_segment_metrics",
              "ml_anomalies", "ml_anomaly_scores", "ml_budget_outlook", "ml_feature_importance"]  # fmt: skip
+# ground-truth events (synthetic only) stay in the volume and are NOT published as a model table
 for name in ML_TABLES:
     pdf = read_table(name, Path(PROCESSED_DIR))  # noqa: F821
     save_table(spark.createDataFrame(pdf), name)  # noqa: F821

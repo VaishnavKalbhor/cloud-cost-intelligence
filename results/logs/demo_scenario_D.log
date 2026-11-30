@@ -1,0 +1,22 @@
+$ ccip generate --scenario D_anomalies --out /tmp/demoD/raw --labels /tmp/demoD/labels
+/home/claude/cloud-cost-intelligence/src/ccip/data/synthetic.py:534: FutureWarning: The behavior of DataFrame concatenation with empty or all-NA entries is deprecated. In a future version, this will no longer exclude empty or all-NA columns when determining the result dtypes. To retain the old behavior, exclude the relevant entries before the concat operation.
+  billing = pd.concat([billing, pd.DataFrame(credit_rows)], ignore_index=True)
+$ ccip pipeline --raw /tmp/demoD/raw --out /tmp/demoD/processed --reports /tmp/demoD/reports
+Pipeline (pandas) finished. Data quality report:
+  "quarantined_rows": 0,
+  "duplicate_rows_removed": 337,
+    "Credit": 23,
+    "cost_balanced": true,
+    "duplicate_cost_removed_by_currency": {
+$ ccip train --processed /tmp/demoD/processed --reports /tmp/demoD/reports --labels /tmp/demoD/labels --quick
+    indexer = self.columns.get_loc(key)
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/indexes/range.py", line 417, in get_loc
+    raise KeyError(key)
+KeyError: 'model'
+exit=0
+$ ccip train --processed /tmp/demoD/processed --reports /tmp/demoD/reports --labels /tmp/demoD/labels --quick   (after fix)
+  },
+  "runtime_seconds": 25.5
+}
+Full results: /tmp/demoD/reports/results.md
+exit=0

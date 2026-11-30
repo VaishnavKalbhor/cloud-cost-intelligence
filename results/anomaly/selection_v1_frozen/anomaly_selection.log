@@ -1,0 +1,20 @@
+15:25:00 - cmdstanpy - INFO - Chain [1] start processing
+15:25:00 - cmdstanpy - INFO - Chain [1] done processing
+15:25:00 - cmdstanpy - INFO - Chain [1] start processing
+15:25:00 - cmdstanpy - INFO - Chain [1] done processing
+C_structural  seed 200: rolling 0.3s, residual 12.9s
+C_structural  seed 201: rolling 0.3s, residual 12.7s
+C_structural  seed 202: rolling 0.3s, residual 11.8s
+D_anomalies   seed 200: rolling 0.3s, residual 11.6s
+D_anomalies   seed 201: rolling 0.2s, residual 11.6s
+D_anomalies   seed 202: rolling 0.2s, residual 11.5s
+  method      candidate  event_recall  episode_precision  event_f1  false_alerts_per_month  day_precision  day_recall  false_positive_rate  median_delay_days  fa_noise  fa_legitimate_change  fa_data_quality
+residual  k3_abs25_rel5         0.840              0.306     0.409                   1.612          0.281       0.820                0.032                0.0    17.833                10.667            0.833
+residual       k4_abs50         0.706              0.449     0.507                   0.669          0.379       0.688                0.015                0.0     5.000                 6.333            0.833
+residual       k4_rel10         0.834              0.338     0.444                   1.145          0.277       0.785                0.030                0.0    13.500                 6.500            0.833
+residual k5_abs50_rel10         0.695              0.471     0.516                   0.568          0.425       0.650                0.012                0.0     4.500                 5.000            0.833
+ rolling  z3_abs25_rel5         0.906              0.304     0.445                   1.170          0.309       0.867                0.023                0.0    14.667                 9.333            0.833
+ rolling       z4_abs50         0.802              0.416     0.535                   0.613          0.420       0.738                0.012                0.0     5.667                 6.667            0.667
+ rolling       z4_rel10         0.896              0.356     0.499                   0.911          0.336       0.829                0.020                0.0    12.833                 5.833            0.667
+ rolling z5_abs50_rel10         0.760              0.480     0.575                   0.440          0.468       0.717                0.009                0.0     4.333                 4.333            0.667
+selected: {'residual': 'k5_abs50_rel10', 'rolling': 'z5_abs50_rel10'}

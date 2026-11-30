@@ -1,0 +1,9 @@
+$ python -m pytest -q
+.......................................................................  [100%]
+============================= slowest 5 durations ==============================
+33.35s setup    tests/test_pipeline.py::test_fixture_row_accounting[spark]
+30.56s setup    tests/test_pipeline_parity.py::test_data_quality_reports_match
+11.06s setup    tests/test_end_to_end.py::test_training_workflow
+3.01s call     tests/test_pipeline.py::test_late_arriving_records_and_rerun
+2.41s call     tests/test_synthetic.py::test_scenario_b_services_have_distinct_weekly_shapes
+exit=0

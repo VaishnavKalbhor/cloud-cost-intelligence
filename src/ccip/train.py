@@ -14,7 +14,6 @@ Everything is logged to MLflow and written to data/processed + reports/.
 
 from __future__ import annotations
 
-import itertools
 import json
 import logging
 import time
@@ -69,11 +68,20 @@ def forecast_with_intervals(
 def run_training(
     processed_dir: Path = config.PROCESSED_DIR,
     reports_dir: Path = config.REPORTS_DIR,
-    raw_dir: Path = config.RAW_DIR,
+    labels_dir: Path = config.LABELS_DIR,
     quick: bool = False,
 ) -> dict:
+    """Demo workflow behind `ccip train` and the dashboard (single dataset).
+
+    Note: metrics produced here are for the dataset at hand; the controlled multi-seed
+    comparison lives in experiments/run_forecasting.py and experiments/run_anomaly.py.
+    """
     t0 = time.time()
-    processed_dir, reports_dir, raw_dir = Path(processed_dir), Path(reports_dir), Path(raw_dir)
+    processed_dir, reports_dir, labels_dir = (
+        Path(processed_dir),
+        Path(reports_dir),
+        Path(labels_dir),
+    )
     reports_dir.mkdir(parents=True, exist_ok=True)
     cfg = config.SETTINGS.backtest
     if quick:
@@ -82,6 +90,9 @@ def run_training(
 
     daily_total = read_table("gold_daily_total", processed_dir)
     daily_cost = read_table("gold_daily_cost", processed_dir)
+    daily_cost = daily_cost[
+        daily_cost["charge_category"] == "Usage"
+    ]  # credits etc. are not forecast
     billing = read_table("silver_billing", processed_dir)
     budgets = read_table("silver_budgets", processed_dir)
     y = _series(daily_total)
@@ -132,6 +143,8 @@ def run_training(
                         ys, {seg_model: _factory(seg_model, best_params[seg_model])}, seg_cfg
                     )
                     q = backtest.relative_error_quantiles(seg_preds)
+                    if q.empty:  # e.g. a sparse segment that is zero most days -> borrow total-level calibration
+                        q = quantiles
                     for r in backtest.score(seg_preds).itertuples():
                         seg_metrics.append({"segment_type": seg_type, "segment": seg, "model": seg_model,
                                             "horizon": r.horizon, "wape": r.wape, "mae": r.mae})  # fmt: skip
@@ -143,31 +156,35 @@ def run_training(
             ["segment_type", "segment", "model", "ds", "yhat", "yhat_lower", "yhat_upper"]
         ]
 
-        # 5) anomalies
+        # 5) anomalies (rolling detector, thresholds frozen from the selection seeds)
+        acfg = config.SETTINGS.anomaly
         scored = detector.detect(daily_cost)
+        scored["is_anomaly"] = detector.flag(
+            scored, acfg.z_threshold, acfg.min_abs_deviation, acfg.min_rel_deviation
+        )
         flagged = detector.attribute_drivers(
             scored[scored["is_anomaly"]].reset_index(drop=True), billing
         )
         anomaly_eval = None
-        labels_path = raw_dir / config.RAW_ANOMALY_LABELS
-        if labels_path.exists():
-            labels = pd.read_csv(labels_path, parse_dates=["start_date", "end_date"])
-            anomaly_eval = detector.evaluate(flagged, labels)
-            sweep = []
-            for z, m in itertools.product((3.0, 4.0, 6.0, 10.0), (25.0, 50.0, 100.0)):
-                sub = scored[detector.flag(scored, z, m)]
-                sweep.append(
-                    {"z_threshold": z, "min_abs_deviation": m, **detector.evaluate(sub, labels)}
-                )
-            anomaly_eval["threshold_sweep"] = sweep
-            tracking.log_metrics(
-                {f"anomaly_{k}": v for k, v in anomaly_eval.items() if isinstance(v, (int, float))}
-            )
-            write_table(labels, "ml_anomaly_labels", processed_dir)
+        events_path = labels_dir / config.LABELS_EVENTS
+        if events_path.exists():  # synthetic data only: ground truth kept outside the model inputs
+            from ccip.anomaly.evaluation import evaluate
 
-        # 6) budget outlook per department
+            events = pd.read_csv(events_path)
+            anomaly_eval = {k: v for k, v in evaluate(scored, events)["summary"].items()}
+            tracking.log_metrics({f"anomaly_{k}": v for k, v in anomaly_eval.items()
+                                  if isinstance(v, (int, float)) and pd.notna(v)})  # fmt: skip
+            write_table(events, "ml_events", processed_dir)
+
+        # 6) budget: actual month-to-date + forecast of the remaining days, per department
+        as_of = y.index[-1]
         dept_fc = forecasts[forecasts["segment_type"] == "department"]
-        outlook = budget.monthly_outlook(dept_fc, budgets)
+        actual = (
+            daily_cost.groupby(["department", "charge_date"], as_index=False)["cost"]
+            .sum()
+            .rename(columns={"department": "segment"})
+        )
+        outlook = budget.month_end_projection(actual, dept_fc, budgets, as_of)
 
         # ---- persist
         write_table(forecasts, "ml_forecasts", processed_dir)
@@ -225,7 +242,7 @@ def _write_results_md(path: Path, summary: dict, scores: pd.DataFrame, seg: pd.D
     s = s.round({"mae": 1, "rmse": 1}).sort_values(["horizon", "model"])
     parts = [
         "# Results (auto-generated by `ccip train`)",
-        f"Data window: **{summary['data_window'][0]} → {summary['data_window'][1]}** (synthetic, see README).",
+        f"Data window: **{summary['data_window'][0]} → {summary['data_window'][1]}**. Single-dataset demo run; the held-out multi-seed experiment is in docs/experimental_results.md.",
         "## Backtest: company-level daily spend",
         "Rolling-origin backtest; metrics pool forecast days 1..H across folds. "
         "`total_spend_ape` = error of the summed spend over the horizon.",
@@ -248,37 +265,21 @@ def _write_results_md(path: Path, summary: dict, scores: pd.DataFrame, seg: pd.D
     ev = summary.get("anomaly_evaluation")
     if ev:
         parts += [
-            "## Anomaly detection vs injected ground truth",
-            f"- Events detected: **{ev['detected_events']}/{ev['labelled_events']}** (event recall {ev['event_recall']:.0%})",
-            f"- Flagged days: {ev['flagged_days']} — precision {ev['precision']:.0%}, F1 {ev['f1']:.2f}",
-            f"- Missed: {', '.join(ev['missed_events']) or 'none'}",
-            "- Threshold sweep:",
-            _fmt_table(
-                pd.DataFrame(ev["threshold_sweep"])[
-                    [
-                        "z_threshold",
-                        "min_abs_deviation",
-                        "flagged_days",
-                        "precision",
-                        "event_recall",
-                        "f1",
-                    ]
-                ]
-            ),  # fmt: skip
+            "## Anomaly detection vs ground truth (this dataset only)",
+            f"- Events detected: **{ev['events_detected']}/{ev['events_scorable']}** scorable events "
+            f"(recall {ev['event_recall']:.0%}); alert episodes {ev['alert_episodes']}, precision "
+            f"{ev['episode_precision']:.0%}; false alerts/month {ev['false_alerts_per_month']:.2f}",
+            "- Multi-seed comparison of both detectors: docs/experimental_results.md",
         ]
     if not outlook.empty:
-        o = outlook[
-            [
-                "segment",
-                "month",
-                "forecast_cost",
-                "allocated_budget",
-                "overrun_probability",
-                "status",
-            ]
-        ].copy()
+        cols = ["segment", "month", "actual_to_date", "forecast_remaining", "projected_cost",
+                "allocated_budget", "overrun_probability", "status"]  # fmt: skip
+        o = outlook[cols].copy()
         o["month"] = o["month"].dt.strftime("%Y-%m")
-        o = o.round({"forecast_cost": 0, "overrun_probability": 2})
-        parts += ["## Budget outlook (department forecasts vs budget)", _fmt_table(o)]
+        o = o.round({"projected_cost": 0, "overrun_probability": 2})
+        parts += [
+            "## Budget outlook (actual month-to-date + forecast of remaining days vs budget)",
+            _fmt_table(o),
+        ]
     parts += [f"\n_Runtime: {summary['runtime_seconds']} s_"]
     path.write_text("\n\n".join(parts) + "\n", encoding="utf-8")

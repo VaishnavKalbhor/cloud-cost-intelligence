@@ -53,7 +53,7 @@ def _department_from_tags(tags: object, keys: tuple[str, ...]) -> str:
 
 def adapt_focus(
     df: pd.DataFrame,
-    department_tag_keys: tuple[str, ...] = ("department", "team", "costcenter", "application"),
+    department_tag_keys: tuple[str, ...] = ("department", "team", "business_unit", "costcenter", "cost_center"),
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     """Return (billing, resources, report) in the project's raw layout."""
     df = df.rename(

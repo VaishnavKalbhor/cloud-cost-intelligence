@@ -74,6 +74,7 @@ display(q("top_cost_drivers_last_30d"))  # noqa: F821
 display(q("fastest_growing_services"))  # noqa: F821
 display(q("budget_variance"))  # noqa: F821
 display(q("nonprod_weekend_waste"))  # noqa: F821
+display(q("non_usage_charges"))  # noqa: F821
 
 # COMMAND ----------
 

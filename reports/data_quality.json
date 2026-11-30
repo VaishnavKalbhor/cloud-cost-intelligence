@@ -1,12 +1,28 @@
 {
   "engine": "pandas",
   "bronze_billing_rows": 62924,
-  "invalid_rows_dropped": 0,
+  "silver_billing_rows": 62678,
+  "quarantined_rows": 0,
+  "quarantine_reasons": {},
+  "duplicate_rows_removed": 246,
   "region_missing_before_imputation": 188,
   "region_missing_after_imputation": 0,
-  "duplicate_rows_removed": 251,
   "base_currency": "EUR",
-  "foreign_currency_rows_dropped": 0,
+  "charge_categories": {
+    "Usage": 62678
+  },
   "negative_cost_rows": 0,
-  "silver_billing_rows": 62673
+  "reconciliation": {
+    "rows_balanced": true,
+    "cost_balanced": true,
+    "bronze_cost_by_currency": {
+      "EUR": 1071740.6184
+    },
+    "silver_cost": 1067459.1264,
+    "silver_currency": "EUR",
+    "quarantined_cost_by_currency": {},
+    "duplicate_cost_removed_by_currency": {
+      "EUR": 4281.492
+    }
+  }
 }

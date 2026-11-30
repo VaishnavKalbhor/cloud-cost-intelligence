@@ -13,10 +13,10 @@ from ccip import config
 def cmd_generate(args: argparse.Namespace) -> None:
     from ccip.data.synthetic import generate
 
-    ds = generate(start=args.start, end=args.end, seed=args.seed)
-    paths = ds.write_csv(Path(args.out))
-    print(f"Generated {len(ds.billing):,} billing rows, {len(ds.resources)} resources, "
-          f"{len(ds.anomaly_labels)} labelled anomalies -> {args.out}")  # fmt: skip
+    ds = generate(start=args.start, end=args.end, seed=args.seed, scenario=args.scenario)
+    paths = ds.write_csv(Path(args.out), Path(args.labels))
+    print(f"Generated scenario {args.scenario}: {len(ds.billing):,} billing rows, {len(ds.resources)} resources, "
+          f"{len(ds.events)} ground-truth events (written separately to {args.labels}) -> {args.out}")  # fmt: skip
     for k, p in paths.items():
         print(f"  {k:15s} {p}")
 
@@ -27,6 +27,14 @@ def cmd_pipeline(args: argparse.Namespace) -> None:
     else:
         from ccip.pipeline import pandas_pipeline as engine
     dq = engine.run(Path(args.raw), Path(args.out))
+    meta = Path(args.raw) / config.RAW_METADATA
+    source = (
+        json.loads(meta.read_text())
+        if meta.exists()
+        else {"source": "unknown", "description": str(args.raw)}
+    )
+    (Path(args.out) / "run_metadata.json").write_text(json.dumps({**source, "engine": args.engine, "raw_dir": str(args.raw),
+                                                                  "data_quality": dq}, indent=2, default=str))  # fmt: skip
     reports = Path(args.reports)
     reports.mkdir(parents=True, exist_ok=True)
     (reports / "data_quality.json").write_text(json.dumps({"engine": args.engine, **dq}, indent=2))
@@ -38,7 +46,7 @@ def cmd_train(args: argparse.Namespace) -> None:
     from ccip.train import run_training
 
     summary = run_training(
-        Path(args.processed), Path(args.reports), Path(args.raw), quick=args.quick
+        Path(args.processed), Path(args.reports), Path(args.labels), quick=args.quick
     )
     print(
         json.dumps(
@@ -60,8 +68,8 @@ def cmd_all(args: argparse.Namespace) -> None:
 def cmd_focus(args: argparse.Namespace) -> None:
     from ccip.ingestion.focus import convert_focus_file
 
-    paths = convert_focus_file(Path(args.input), Path(args.out))
-    print(f"Converted FOCUS export -> {paths}")
+    res = convert_focus_file(Path(args.input), Path(args.out), nrows=args.nrows)
+    print(json.dumps(res, indent=2, default=str))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -76,6 +84,13 @@ def main(argv: list[str] | None = None) -> None:
         sp.add_argument("--end", default="2026-11-30")
         sp.add_argument("--seed", type=int, default=config.SETTINGS.random_seed)
         sp.add_argument("--out", default=str(config.RAW_DIR))
+        sp.add_argument(
+            "--labels",
+            default=str(config.LABELS_DIR),
+            help="ground-truth events (kept apart from inputs)",
+        )
+        sp.add_argument("--scenario", default="reference",
+                        choices=["reference", "A_stable", "B_variable", "C_structural", "D_anomalies"])  # fmt: skip
 
     g = sub.add_parser("generate", help="generate synthetic FOCUS-style data")
     add_gen_args(g)
@@ -92,7 +107,7 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--processed", default=str(config.PROCESSED_DIR))
     t.add_argument("--reports", default=str(config.REPORTS_DIR))
     t.add_argument(
-        "--raw", default=str(config.RAW_DIR), help="location of anomaly_labels.csv (optional)"
+        "--labels", default=str(config.LABELS_DIR), help="ground-truth events.csv (synthetic only)"
     )
     t.add_argument("--quick", action="store_true", help="tiny grids / 2 folds (CI smoke test)")
     t.set_defaults(func=cmd_train)
@@ -107,6 +122,7 @@ def main(argv: list[str] | None = None) -> None:
     f = sub.add_parser("focus", help="convert a real FOCUS CSV export into the raw layout")
     f.add_argument("--input", required=True)
     f.add_argument("--out", default=str(config.REPO_ROOT / "data" / "raw_focus"))
+    f.add_argument("--nrows", type=int, default=None, help="only read the first N rows")
     f.set_defaults(func=cmd_focus)
 
     args = p.parse_args(argv)

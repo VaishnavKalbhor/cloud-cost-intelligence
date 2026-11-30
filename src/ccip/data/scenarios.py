@@ -194,11 +194,13 @@ def inject_typed_anomalies(cost: np.ndarray, resources: pd.DataFrame, dates: pd.
             if all(abs(d - u) >= min_gap for u in used):
                 used.append(d)
                 return d
-        raise RuntimeError("could not place anomaly")
+        return None  # window too short to place another anomaly with the required spacing
 
     for etype in ANOMALY_TYPES:
         for _ in range(n_per_type):
             day = free_day()
+            if day is None:
+                continue
             if etype == "accidental_provisioning":
                 service = str(rng.choice(["Amazon EC2", "Amazon RDS"]))
                 duration = int(rng.integers(3, 11))

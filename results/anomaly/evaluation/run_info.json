@@ -1,0 +1,14 @@
+{
+  "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004
+  ],
+  "selected": {
+    "residual": "k5_abs50_rel10",
+    "rolling": "z5_abs50_rel10"
+  },
+  "runtime_seconds": 87.4
+}

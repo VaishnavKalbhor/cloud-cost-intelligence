@@ -120,7 +120,7 @@ def relative_error_quantiles(
                     "q_upper": window.quantile(upper_q),
                 }
             )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=["model", "h", "q_lower", "q_upper"])
 
 
 def apply_intervals(forecast: pd.DataFrame, quantiles: pd.DataFrame, model: str) -> pd.DataFrame:

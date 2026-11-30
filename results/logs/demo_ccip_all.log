@@ -1,0 +1,56 @@
+$ ccip all
+Generated scenario reference: 62,924 billing rows, 95 resources, 14 ground-truth events (written separately to /home/claude/cloud-cost-intelligence/data/labels) -> /home/claude/cloud-cost-intelligence/data/raw
+  billing         /home/claude/cloud-cost-intelligence/data/raw/billing.csv
+  resources       /home/claude/cloud-cost-intelligence/data/raw/resources.csv
+  budgets         /home/claude/cloud-cost-intelligence/data/raw/budgets.csv
+  events          /home/claude/cloud-cost-intelligence/data/labels/events.csv
+  metadata        /home/claude/cloud-cost-intelligence/data/raw/metadata.json
+Pipeline (pandas) finished. Data quality report:
+{
+  "bronze_billing_rows": 62924,
+  "silver_billing_rows": 62678,
+  "quarantined_rows": 0,
+  "quarantine_reasons": {},
+  "duplicate_rows_removed": 246,
+  "region_missing_before_imputation": 188,
+  "region_missing_after_imputation": 0,
+  "base_currency": "EUR",
+  "charge_categories": {
+    "Usage": 62678
+  },
+  "negative_cost_rows": 0,
+  "reconciliation": {
+    "rows_balanced": true,
+    "cost_balanced": true,
+    "bronze_cost_by_currency": {
+      "EUR": 1071740.6184
+    },
+    "silver_cost": 1067459.1264,
+    "silver_currency": "EUR",
+    "quarantined_cost_by_currency": {},
+    "duplicate_cost_removed_by_currency": {
+      "EUR": 4281.492
+    }
+  }
+}
+{
+  "selected_model_per_horizon": {
+    "7": "prophet",
+    "30": "prophet",
+    "90": "prophet"
+  },
+  "runtime_seconds": 25.1
+}
+Full results: /home/claude/cloud-cost-intelligence/reports/results.md
+exit=0
+$ ccip train
+{
+  "selected_model_per_horizon": {
+    "7": "prophet",
+    "30": "prophet",
+    "90": "prophet"
+  },
+  "runtime_seconds": 23.7
+}
+Full results: /home/claude/cloud-cost-intelligence/reports/results.md
+exit=0

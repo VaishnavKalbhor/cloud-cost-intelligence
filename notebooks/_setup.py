@@ -23,6 +23,7 @@ if f"{REPO_ROOT}/src" not in sys.path:
 
 VOLUME = f"/Volumes/{CATALOG}/{SCHEMA}/files"
 RAW_DIR = f"{VOLUME}/input"
+LABELS_DIR = f"{VOLUME}/labels"  # synthetic ground truth, kept outside the model inputs
 PROCESSED_DIR = f"{VOLUME}/processed"
 REPORTS_DIR = f"{VOLUME}/reports"
 os.environ["MLFLOW_TRACKING_URI"] = "databricks"
