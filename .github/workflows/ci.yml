@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-java@v4   # PySpark parity tests + notebook smoke run
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install
+        run: pip install -r requirements.txt && pip install -e .
+      - name: Lint
+        run: ruff check . && ruff format --check .
+      - name: Unit, parity and end-to-end tests
+        run: pytest
+      - name: Full workflow smoke run (quick mode)
+        run: ccip all --quick
+        env:
+          CCIP_DISABLE_MLFLOW: "1"
+      - name: Databricks notebooks smoke run (stubbed runtime)
+        run: |
+          sudo mkdir -p /Volumes /Workspace && sudo chown "$USER" /Volumes /Workspace
+          python scripts/run_notebooks_locally.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: reports/
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dashboard image
+        run: docker build -t ccip-dashboard:${{ github.sha }} .
+      - name: Container health check
+        run: |
+          docker run -d --name dash -p 8501:8501 ccip-dashboard:${{ github.sha }}
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8501/_stcore/health && exit 0
+            sleep 2
+          done
+          docker logs dash; exit 1

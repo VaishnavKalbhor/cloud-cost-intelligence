@@ -1,0 +1,42 @@
+# Databricks Asset Bundle: runs notebooks 01 -> 05 as one serverless job, daily.
+# Deploy with the Databricks CLI:  databricks bundle deploy -t dev && databricks bundle run ccip_daily
+# (Not exercised against a live workspace yet - see README "Verification status".)
+bundle:
+  name: cloud-cost-intelligence
+
+variables:
+  catalog:
+    default: workspace
+  schema:
+    default: ccip
+
+resources:
+  jobs:
+    ccip_daily:
+      name: ccip-daily-cost-intelligence
+      schedule:
+        quartz_cron_expression: "0 30 6 * * ?"
+        timezone_id: Europe/Berlin
+        pause_status: PAUSED   # unpause once the first manual run succeeds
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+      tasks:
+        - task_key: ingestion
+          notebook_task:
+            notebook_path: ./notebooks/01_ingestion.py
+        - task_key: transformation
+          depends_on: [{ task_key: ingestion }]
+          notebook_task:
+            notebook_path: ./notebooks/02_transformation.py
+        - task_key: evaluation
+          depends_on: [{ task_key: transformation }]
+          notebook_task:
+            notebook_path: ./notebooks/05_evaluation.py
+
+targets:
+  dev:
+    mode: development
+    default: true

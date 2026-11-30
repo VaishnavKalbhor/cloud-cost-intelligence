@@ -1,0 +1,21 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+
+# generated data & experiment tracking (reproducible with `make all`)
+data/raw/*
+data/raw_focus/
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+mlflow.db
+mlruns/
+mlartifacts/
+.local_databricks/
+spark-warehouse/
+metastore_db/
+derby.log
