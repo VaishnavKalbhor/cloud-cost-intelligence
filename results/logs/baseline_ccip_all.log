@@ -1,0 +1,7 @@
+$ ccip all
+    "90": "prophet"
+  },
+  "runtime_seconds": 27.0
+}
+Full results: /home/claude/cloud-cost-intelligence/reports/results.md
+exit=0

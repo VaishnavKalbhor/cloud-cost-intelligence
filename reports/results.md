@@ -103,4 +103,4 @@ Rolling-origin backtest; metrics pool forecast days 1..H across folds. `total_sp
 | Operations | 2027-02 | 6,351 | 7650 | 0 | OK |
 
 
-_Runtime: 23.2 s_
+_Runtime: 27.0 s_

@@ -1,0 +1,12 @@
+{
+  "engine": "pandas",
+  "bronze_billing_rows": 62924,
+  "invalid_rows_dropped": 0,
+  "region_missing_before_imputation": 188,
+  "region_missing_after_imputation": 0,
+  "duplicate_rows_removed": 251,
+  "base_currency": "EUR",
+  "foreign_currency_rows_dropped": 0,
+  "negative_cost_rows": 0,
+  "silver_billing_rows": 62673
+}

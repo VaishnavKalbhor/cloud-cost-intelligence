@@ -1,0 +1,7 @@
+1) two identical rows -> silver rows 1 | removed as duplicate: 1
+2) 1 EUR + 1 USD row -> base currency EUR | USD rows dropped: 1 | no quarantine table
+3) usage 10 + credit -5 -> gold_daily_total (forecast target): [5.0]
+4) empty billing file -> silver rows 0
+5) FOCUS adapter, same raw row ingested twice -> BilledCost [2.0] (summed, not deduplicated)
+6) FOCUS adapter with a credit row -> rows kept 1 | total 1.0 (credit silently dropped)
+exit=0

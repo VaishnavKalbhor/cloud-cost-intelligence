@@ -1,0 +1,65 @@
+{
+  "file": "data/external/focus_data_table.csv.gz",
+  "rows": 5488359,
+  "rows_per_provider": {
+    "AWS": 5181336,
+    "Microsoft": 270492,
+    "Oracle": 36416,
+    "Google Cloud": 115
+  },
+  "null_counts": {
+    "BilledCost": 0,
+    "BillingCurrency": 227,
+    "ChargeCategory": 0,
+    "ChargePeriodStart": 0,
+    "EffectiveCost": 0,
+    "ProviderName": 0,
+    "ResourceId": 467554,
+    "ServiceCategory": 1545,
+    "Id": 0,
+    "ServiceName": 0,
+    "SubAccountId": 48
+  },
+  "duplicate_Id_values": 0,
+  "date_range_per_provider": [
+    {
+      "ProviderName": "AWS",
+      "min": "2024-09-01",
+      "max": "2024-09-30",
+      "nunique": 30
+    },
+    {
+      "ProviderName": "Google Cloud",
+      "min": "2024-03-20",
+      "max": "2024-03-21",
+      "nunique": 2
+    },
+    {
+      "ProviderName": "Microsoft",
+      "min": "2024-09-01",
+      "max": "2024-09-19",
+      "nunique": 19
+    },
+    {
+      "ProviderName": "Oracle",
+      "min": "2024-09-01",
+      "max": "2024-09-30",
+      "nunique": 30
+    }
+  ],
+  "currencies": {
+    "<null>": 0.0,
+    "USD": 103121.71
+  },
+  "charge_categories": {
+    "Adjustment": 12740,
+    "Credit": 17334,
+    "Purchase": 278,
+    "Tax": 515,
+    "Usage": 5457377,
+    "usage": 115
+  },
+  "billed_cost_total": 103121.71,
+  "effective_cost_total": 74923.44,
+  "runtime_seconds": 82.2
+}
