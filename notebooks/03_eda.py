@@ -8,6 +8,14 @@
 
 # COMMAND ----------
 
+# MAGIC %pip install -q plotly
+
+# COMMAND ----------
+
+dbutils.library.restartPython()  # noqa: F821
+
+# COMMAND ----------
+
 # MAGIC %run ./_setup
 
 # COMMAND ----------

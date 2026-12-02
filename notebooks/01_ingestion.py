@@ -6,10 +6,14 @@
 # MAGIC 2. Land raw CSVs in the volume — either **generate** the synthetic FOCUS-style dataset
 # MAGIC    (default) or upload a converted real FOCUS export (`ccip focus --input ...`) to `/input`.
 # MAGIC 3. Ingest the files as-is into Bronze Delta tables with ingestion metadata.
+# MAGIC
+# MAGIC **Serverless setup:** in the Environment side panel pick the newest base environment. Only the
+# MAGIC packages in the `%pip` cell are installed — never `pip install -r requirements.txt` here (it
+# MAGIC contains pyspark, which must not be installed on serverless).
 
 # COMMAND ----------
 
-# MAGIC %pip install -q prophet xgboost
+# MAGIC %pip install -q prophet xgboost plotly
 
 # COMMAND ----------
 

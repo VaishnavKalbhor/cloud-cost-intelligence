@@ -1,0 +1,517 @@
+================================================================================
+ CLOUD COST INTELLIGENCE & FORECASTING PLATFORM - COMPLETE PROJECT SUMMARY
+================================================================================
+Author:      Vaishnav Kalbhor (portfolio project, Master's level)
+Repository:  cloud-cost-intelligence (git; branch "main" = MVP, branch
+             "phase2-audit" = audit, corrections and experiments)
+Status:      Built and verified locally (30 Nov 2026). Not yet pushed to GitHub.
+Planned:     github.com/VaishnavKalbhor/cloud-cost-intelligence
+
+This file summarises everything that was done: goals, data, pipeline, methods,
+experiments, results, validation, limitations, how to reproduce it, and how to
+present it (CV / interview). The detailed documents are in docs/ and every
+number comes from a file in results/.
+
+
+--------------------------------------------------------------------------------
+1. GOAL AND RESEARCH QUESTION
+--------------------------------------------------------------------------------
+Research question:
+  How can cloud billing data be processed, analysed and used to forecast future
+  cloud expenditure and detect unusual spending, using a small number of
+  practical analytical techniques?
+
+Business questions the platform answers:
+  1. How much are we spending on cloud right now?
+  2. Which services and departments drive the cost?
+  3. How much will we spend in the next 7, 30 and 90 days?
+  4. Are there unusual spending patterns (anomalies)?
+  5. Are we likely to exceed our budget?
+
+Why: Cloud spend grows fast and is hard to predict. FinOps teams need cost
+visibility, forecasts against budget, and alerts on unexpected spend. The project
+also adds data engineering, SQL, ML evaluation and business analytics to a
+Cloud/DevOps profile.
+
+
+--------------------------------------------------------------------------------
+2. PROJECT TIMELINE (WHAT WAS DONE)
+--------------------------------------------------------------------------------
+Phase 1 - MVP (commit e0228c9)
+  - Synthetic FOCUS-style billing generator (24 months, daily, per resource)
+  - Bronze/Silver/Gold pipeline in PySpark + Spark SQL, plus a pandas engine,
+    parity-tested against each other
+  - Forecasting: seasonal naive, Prophet, XGBoost; 6-fold rolling backtest; MLflow
+  - Anomaly detector (robust same-weekday z-score), budget outlook
+  - Databricks notebooks 01-05, Streamlit dashboard, Dockerfile, CI, 38 tests
+  - Initial results: Prophet 1.41% 30-day WAPE, XGBoost 2.78%, naive 5.64%;
+    anomalies 13 of 14 detected, ~96% precision
+
+Phase 2 - Audit, validation and experiments (branch phase2-audit, 7 commits)
+  1. Reproduced and saved the baseline (results/baseline_original/)
+  2. Audited the whole repository -> docs/initial_audit.md
+  3. Statistically validated the generator; compared it with real data
+  4. Added 4 controlled workload scenarios (A-D) + data-quality events
+  5. Fixed the pipeline (quarantine, currencies, credits, dedupe, reconciliation)
+  6. Downloaded and processed public FOCUS billing datasets
+  7. Froze the experiment config, then ran held-out forecasting and anomaly
+     experiments
+  8. Rewrote and extended the tests (72 tests), checked a clean environment
+  9. Updated the dashboard; wrote methodology, results, limitations, validation,
+     dataset and interview documents
+
+Main Phase 2 lesson: the original headline numbers were in-sample and the
+synthetic data favoured Prophet. Held-out results were worse (reported honestly).
+
+
+--------------------------------------------------------------------------------
+3. TECHNOLOGY STACK
+--------------------------------------------------------------------------------
+Python 3.10+ (tested on 3.13), pandas 2.x, NumPy, PyArrow
+PySpark 4.x (local mode) + Spark SQL; Delta Lake (Databricks target)
+Prophet, XGBoost, scikit-learn, SciPy
+MLflow (local SQLite store; Databricks tracking when run there)
+Streamlit + Plotly (dashboard), Matplotlib (experiment plots)
+pytest, ruff, GitHub Actions (written), Docker (written), Databricks Asset Bundle
+FOCUS 1.0 (FinOps Open Cost & Usage Specification) as the billing schema
+
+
+--------------------------------------------------------------------------------
+4. DATA
+--------------------------------------------------------------------------------
+4.1 Synthetic data (src/ccip/data/)
+  - Window 2024-12-01 to 2026-11-30 (730 days), daily, resource-level rows
+  - 95 resources, 6 AWS-style services (EC2, RDS, S3, Lambda, EKS, CloudWatch),
+    5 departments, 3 environments (prod/staging/dev), 3 regions
+  - Built-in behaviour: growth trend, weekend shutdown of non-prod, month-end
+    batch peaks (Data Science/Finance), Black Friday campaign (Marketing),
+    EKS launch, EC2 rightsizing, labelled anomalies
+  - Data-quality issues for Silver to fix: ~0.4% duplicate rows, ~0.3% missing
+    regions, ~1% lower-case "eur" currency codes
+  - All 23 FOCUS 1.0 Mandatory columns, ISO 8601 UTC timestamps
+    -> "partial FOCUS compatibility" (only a subset of rules is checked)
+  - Ground-truth events are written to a separate folder (data/labels/) and are
+    never read by model code
+
+  Scenarios (configs/experiments.yaml, src/ccip/data/scenarios.py):
+    reference     Original Phase 1 generator, unchanged (hash-tested)
+    A_stable      Half the noise; best case for every model
+    B_variable    Service-specific weekly shapes with jitter, AR(1) persistent
+                  noise, random 14-60-day workload regimes, 2x noise
+    C_structural  New service mid-way (SageMaker), permanent level shifts,
+                  growth-rate change, weekend-shutdown removal, EC2->EKS
+                  migration (all labelled "legitimate change")
+    D_anomalies   4 x 4 typed anomalies (1-day spike, 7-21-day sustained,
+                  accidental untagged provisioning, spend drop), monthly credits,
+                  a legitimate level shift, and data-quality events: missing
+                  records, duplicate ingestion of a whole day, 2% of rows
+                  arriving 5-15 days late (x_IngestionDate)
+
+  Event categories in the ground truth:
+    spending_anomaly | legitimate_change | data_quality
+
+4.2 External / public datasets (docs/dataset_sources.md)
+  - FinOps Foundation FOCUS 1.0 sample (CC BY 4.0), described in its README as
+    anonymised real data
+      * 100k-row file: run through the full pipeline (pandas + Spark)
+      * Full table: 5,488,359 rows, streamed and profiled; AWS 30 days
+        (Sep 2024), Oracle 30, Microsoft 19, Google 2; USD only
+      * Finding: AWS usage grew ~1,000 -> ~8,000 USD/day within the month, and
+        credits offset most of it
+      * The official sample itself fails some FOCUS rules (timestamp format,
+        "usage" in lower case, some nulls)
+  - Microsoft FinOps toolkit EA-Cost-FOCUS_1.0.csv (MIT): 135,272 rows, 19 days.
+    It looks obfuscated (40k negative usage rows, flat daily totals), so it was
+    used for schema testing only. It exposed a de-duplication bug.
+  - Microsoft open-data tables (PricingUnits, Regions, Services...): reference
+    data, not billing; inspected only
+  - Hugging Face sairamn/gcp-cloud-billing-cost: NOT used. The download was
+    blocked in the environment and provenance is unknown (empty dataset card).
+  - FOCUS specification v1.0 (GitHub source) used to build the validator
+  - No public dataset had both long daily history and anomaly labels.
+
+
+--------------------------------------------------------------------------------
+5. DATA PIPELINE (BRONZE -> SILVER -> GOLD)
+--------------------------------------------------------------------------------
+Two engines with identical rules:
+  - Spark engine: src/ccip/pipeline/spark_pipeline.py + sql/transformations.sql
+    (targets Databricks; DataFrame API only, serverless-compatible)
+  - pandas engine: src/ccip/pipeline/pandas_pipeline.py (local default; avoids
+    the Hadoop binaries PySpark needs on Windows)
+
+Bronze: raw CSV as strings + _source_file, _ingested_at
+
+Silver rules:
+  1. Normalise: trim, empty->null, upper-case currency, canonical ChargeCategory
+     ("usage" -> "Usage"), parse timestamps as UTC
+  2. Quarantine invalid rows with a reason: bad charge period, missing service,
+     unparseable cost, invalid currency code
+  3. Impute missing RegionId from resource metadata
+  4. De-duplicate on the COMPLETE normalised raw record (all source columns
+     except ingestion metadata); keep the earliest ingestion date.
+     Limitation: genuinely identical repeated charges with no distinguishing
+     column are collapsed.
+  5. Currency separation: non-base-currency rows go to quarantine (currencies are
+     never summed)
+  6. Credits/tax/adjustments/purchases are kept
+  7. Reconciliation on every run:
+       rows: bronze = silver + quarantine + duplicates
+       cost: per currency, bronze = silver + quarantine + removed duplicates
+
+Gold tables (Spark SQL):
+  gold_daily_cost          daily cost by provider, charge category, service,
+                           department, environment, region
+  gold_daily_total         cost = Usage only (forecast target), net_cost = all
+  gold_monthly_department  usage vs budget, variance, utilisation, net cost
+  gold_monthly_service     monthly usage with month-over-month growth
+  gold_resource_cost       top cost drivers (lifetime, last 30 days)
+
+Other: FOCUS adapter (src/ccip/ingestion/focus.py) passes rows and columns
+through 1:1 and derives departments from tags; FOCUS validator
+(focus_validate.py) checks a subset of FOCUS 1.0 rules.
+
+
+--------------------------------------------------------------------------------
+6. METHODS
+--------------------------------------------------------------------------------
+6.1 Forecasting (three techniques)
+  Seasonal naive  Repeats the last observed week (baseline)
+  Prophet         Piecewise-linear trend with changepoints, multiplicative
+                  weekly seasonality, month-end regressor; yearly seasonality off
+                  (2 years are too short to separate it from trend); native 80%
+                  intervals
+  XGBoost         Predicts the ratio of a day's cost to its trailing 28-day mean
+                  (trees cannot extrapolate growth); features = lag ratios
+                  (1,2,7,14,21,28), 7-day mean, level change, calendar;
+                  recursive multi-step forecasting
+
+  Tuning: small grids, tuned per series on the 90 days before the first backtest
+  cutoff (never on test folds).
+    Prophet changepoint_prior_scale in {0.01, 0.05, 0.2}
+    XGBoost max_depth in {3,5} x n_estimators in {300,600}
+
+6.2 Anomaly detection (two approaches)
+  A) Rolling statistical: expected = same-weekday median of the previous 4 weeks
+     x learned month-end uplift, bias-corrected; scale = 1.4826 x MAD of the
+     previous 56 residuals; robust z-score
+  B) Forecast residual: Prophet refitted every 28 days on past data only;
+     out-of-sample residuals calibrated the same way
+  Both are two-sided (spikes and drops) and use past data only.
+  Flag rule: |z| > threshold AND |change| > max(absolute floor, relative floor x
+  expected). Alerts are attributed to the resource with the largest change.
+
+6.3 Budget projection
+  month-end projection = actual month-to-date + forecast for the remaining days
+  (no double counting). P(overrun) from a normal approximation of the 80%
+  interval. Statuses: OK, AT RISK, LIKELY OVERRUN, EXCEEDED, NO BUDGET,
+  NO FORECAST.
+
+6.4 Cost-saving what-ifs (hypothetical, not realised savings)
+  Off-hours scheduling of non-prod EC2/RDS/EKS (12 h weekdays, 0 h weekends),
+  EC2 rightsizing applied to cost remaining after scheduling (no double
+  counting), S3 lifecycle percentage.
+
+
+--------------------------------------------------------------------------------
+7. EXPERIMENTAL METHODOLOGY
+--------------------------------------------------------------------------------
+Seeds split by purpose (never reused):
+  analysis 1-5 | dev 100-102 | selection 200-202 | evaluation 1000-1004
+The config hash and git commit were frozen before the evaluation runs
+(results/forecasting/freeze.json); the runners refuse to run if it changes.
+
+Forecasting experiment:
+  - Target: company-level daily Usage cost from the real pipeline
+  - Rolling origin: 6 cutoffs, 30 days apart, 90-day forecasts, >= 365 training
+    days; identical windows for all models
+  - "As-known" training data: at a cutoff, models only see rows already ingested
+    (simulates late-arriving billing records)
+  - Metrics: WAPE, MAE, RMSE, bias, cumulative (total-spend) error, fit/predict
+    time, interval coverage
+  - Uncertainty: folds overlap, so they are not treated as independent;
+    mean +/- 95% t-interval across the 5 independent seeds; paired per-seed wins
+  - Intervals: Prophet native, and empirical intervals built only from earlier
+    folds
+
+Anomaly experiment:
+  - Daily Usage cost per service from the real pipeline (dedupe and credit
+    exclusion happen before detection)
+  - 4 predetermined threshold candidates per method, including the original
+    "z>4, >EUR50" rule; the best event-F1 on selection seeds was chosen and frozen
+  - Scenarios C and D, 5 evaluation seeds each
+  - Event level (recall, delay), alert-episode level (precision, cause of each
+    false alert), day level (precision, recall, false-positive rate), false
+    alerts per month, recall by type and by relative size, repeated alerting
+    after legitimate changes
+
+Leakage checks: lags >= 1 day, shifted windows, calendar-only exogenous
+features, no global normalisation, tuning before the backtest, labels kept
+apart, and tests that change future data and check that past forecasts/scores
+do not change.
+
+
+--------------------------------------------------------------------------------
+8. RESULTS
+--------------------------------------------------------------------------------
+8.1 Synthetic data validation
+  - Weekly pattern explains ~88% of detrended variance in the reference data;
+    only ~4% day-level variation remains
+  - Remainder variation: 2-7% (synthetic) vs ~19% in the real 30-day AWS series
+    -> synthetic data is much smoother than real billing
+  - Services share nearly identical weekly shapes (spread 0.058); scenario B
+    doubles it (0.120)
+
+8.2 Forecasting (held-out, 5 seeds x 6 folds)
+  Original vs revised, reference scenario, 30-day WAPE:
+                          Prophet         XGBoost         Seasonal naive
+    Original (in-sample)  1.41%           2.78%           5.64%
+    Revised (5 unseen)    2.40 +/- 0.90%  3.29 +/- 1.42%  5.02 +/- 2.07%
+
+  30-day WAPE by scenario (mean +/- 95% CI):
+    reference     Prophet 2.40+/-0.90  XGB 3.29+/-1.42  naive 5.02+/-2.07
+    A_stable      Prophet 2.01+/-0.77  XGB 2.62+/-0.45  naive 4.57+/-1.12
+    B_variable    Prophet 6.64+/-1.53  XGB 8.45+/-1.21  naive 8.05+/-2.10
+    C_structural  Prophet 2.78+/-0.63  XGB 3.36+/-0.56  naive 6.40+/-0.96
+    D_anomalies   Prophet 3.17+/-1.45  XGB 3.37+/-0.81  naive 6.02+/-1.76
+
+  Key findings:
+  - Prophet has the lowest average error at 30 and 90 days in every scenario
+  - XGBoost ties or wins at 7 days but degrades with horizon (recursive error
+    accumulation, +3 to +6% over-forecast bias at 90 days); clearly worse than
+    Prophet at 90 days in A, B and C
+  - Seasonal naive has about twice the daily error but often the best 90-day
+    TOTAL (errors cancel), e.g. reference 1.99% vs Prophet 2.63%
+  - Intervals under-cover: Prophet native 85% / 77% / 69% at 7/30/90 days
+    (nominal 80%); empirical intervals 53-74%
+  - Prophet chose a smooth trend (changepoint 0.01) for 17 of 25 series
+  - Timing per fold: naive < 0.01 s, Prophet ~0.1 s, XGBoost ~13 s fit
+
+8.3 Real data forecasting (AWS, FOCUS sample, 30 days)
+    1-day WAPE:  last value 23.6% | Prophet 28.7% | seasonal naive 40.5%
+    7-day WAPE:  Prophet 27.5%    | last value 35.5% | seasonal naive 39.2%
+  XGBoost not applicable (needs >= 56 days). Errors are 10x higher than on
+  synthetic data. No labels, so detected events would only be candidates.
+
+8.4 Anomaly detection
+  Selected thresholds (both methods): |z| > 5, change > EUR50/day AND > 10%
+  Frozen held-out run (primary):
+    Rolling   C: recall 0.78, precision 0.44, F1 0.56, 0.38 false alerts/month
+    Rolling   D: recall 0.66, precision 0.56, F1 0.60, 0.42 false alerts/month
+    Residual  C: recall 0.75, precision 0.34, F1 0.46, 0.68 false alerts/month
+    Residual  D: recall 0.67, precision 0.67, F1 0.66, 0.30 false alerts/month
+  By type (rolling / residual recall): accidental provisioning 0.95/0.94,
+    1-day spike 0.90/0.84, sustained 0.70/0.80, drop 0.10/0.06
+  By size: <10% of service cost ~0.13-0.15; 10-30% ~0.44-0.50; >30% ~0.93
+  Threshold trade-off: looser thresholds add ~15 points of recall but ~3x the
+    false alerts; the original "z>4, >EUR50" rule gives 0.76 recall with 0.66
+    false alerts/month
+  Migrations cause ~2 weeks of repeated alerts; missing billing records look
+    like spend drops; duplicate ingestion caused no alerts (Silver removes it)
+  Neither method dominates. The rolling detector is ~60x cheaper and needs no
+    warm-up, so it is the pragmatic default; threshold choice matters more than
+    the method.
+
+8.5 Pipeline / external validation
+  - FOCUS 100k sample: 99,996 Silver rows, 4 quarantined, rows and cost
+    reconcile, Spark = pandas (identical DQ report, Gold within 0.01)
+  - Microsoft example: 135,272 rows, 0 false duplicates after the fix, cost
+    reconciles exactly (35,445.86 USD)
+
+
+--------------------------------------------------------------------------------
+9. BUGS AND PROBLEMS FOUND AND FIXED (PHASE 2)
+--------------------------------------------------------------------------------
+Audit findings (original version):
+  - Results in-sample (decisions tuned on the reported seed)
+  - Generator matched Prophet's structure; one seed, no variability estimate
+  - Credits netted into the forecast target; foreign currency silently dropped
+  - FOCUS adapter summed duplicate rows and dropped credits
+  - Budget ignored month-to-date actuals
+  - Misleading wording ("FOCUS-aligned", "built on Databricks")
+
+Found during Phase 2:
+  1. Spark could not parse JSON tags in CSV -> RFC 4180 options
+  2. Spark (ANSI mode) failed on bad timestamps -> try_to_timestamp/try_cast
+  3. pandas summed all-NULL values to 0 -> SQL NULL semantics
+  4. De-duplication removed 34% of a real Microsoft export -> full-record key,
+     adapter keeps all columns
+  5. Float noise in DQ reports -> tolerance
+  6. Detector double-counted growth on month-end days (found by a test after the
+     frozen run)
+  7. Detector scale floor used the whole-series median, a small future-data leak
+     (found by a test)
+  8. Detector defaults ignored the relative floor
+  9. Anomaly placement crashed on short windows
+  10. "ccip train" crashed on a sparse segment in scenario D
+  11. Dashboard summed different cloud providers -> provider selector
+  12. Process slip: local MLflow database deleted; runs re-logged from saved
+      metrics (unchanged)
+Post-fix anomaly rerun (labelled post hoc): F1 changed by ~0.01.
+
+
+--------------------------------------------------------------------------------
+10. DASHBOARD (Streamlit + Plotly)
+--------------------------------------------------------------------------------
+Tabs: Overview | Cost breakdown | Forecast & models | Anomalies |
+      Budget & scenarios
+  - Shows the data source (SYNTHETIC / EXTERNAL / DERIVED) and currency from the
+    pipeline's run metadata
+  - Data-source selector (synthetic run or external datasets); provider
+    selector (largest provider by default)
+  - Filters for services and departments; forecasts with an interval warning
+  - Anomaly sliders (z, absolute, relative floors); ground-truth scores only for
+    synthetic data, "candidate anomalies" otherwise
+  - Budget chart: observed to date + forecast for remaining days vs budget
+  - What-if savings clearly labelled hypothetical
+  - Empty states when forecasts or budgets are missing (e.g. 30-day external data)
+
+
+--------------------------------------------------------------------------------
+11. TESTING AND VALIDATION
+--------------------------------------------------------------------------------
+Final: 72 tests pass (pytest exit 0), ruff clean.
+Clean environment: new venv + fresh clone -> "ccip all --quick" exit 0, pytest
+71 passed + 1 skipped (external data not downloaded), dashboard health 200.
+
+Test areas: hand-calculated pipeline fixture (both engines), Spark/pandas
+parity, late-arriving data, idempotent reruns, empty input, missing optional
+columns, generator determinism and reference hash, labels kept separate,
+FOCUS adapter/validator, leakage tests (future data changed -> forecasts and
+detector scores unchanged), seasonal naive at 90 days, budget edge cases
+(start/end of month, exceeded, missing budget/forecast, credits), savings
+arithmetic, anomaly evaluation example, dashboard smoke tests (KPI equals the
+Gold total).
+
+Validation matrix:
+  Verified:            pipeline (pandas; Spark in local mode), currency/credit
+                       handling, dedupe, models, forecasting and anomaly
+                       experiments, budget, savings maths, dashboard, MLflow
+                       (local), clean install
+  Partially verified:  FOCUS compatibility (subset of rules), full 5.5M-row file
+                       (profiled only), Databricks notebooks (local stub only)
+  Not tested:          real Databricks workspace, databricks.yml deployment,
+                       Docker build/run, GitHub Actions, Hugging Face dataset
+  Failed (open):       none
+
+
+--------------------------------------------------------------------------------
+12. LIMITATIONS
+--------------------------------------------------------------------------------
+  - No long real billing history and no real anomaly labels; multi-month results
+    come from synthetic data, which is much smoother than real spend
+  - Only 5 seeds per scenario -> wide confidence intervals
+  - Small hyperparameter grids; XGBoost recursive strategy only
+  - Empirical intervals from few folds; all intervals under-cover
+  - Thresholds calibrated on synthetic selection seeds, not real data
+  - Detection runs on finished (retrospective) data
+  - Budgets compared with Usage cost; credits reported separately, not deducted
+  - Databricks, Docker and CI written but not executed; Spark tested locally
+    on up to 100k rows only
+  - Savings figures are hypothetical, not measured
+
+
+--------------------------------------------------------------------------------
+13. REPOSITORY LAYOUT
+--------------------------------------------------------------------------------
+src/ccip/
+  data/          synthetic.py (generator), scenarios.py (A-D)
+  ingestion/     focus.py (adapter), focus_validate.py (FOCUS rule subset)
+  pipeline/      pandas_pipeline.py, spark_pipeline.py, sql.py
+  forecasting/   models.py, features.py, backtest.py, metrics.py, tuning.py
+  anomaly/       detector.py (rolling + residual), evaluation.py
+  budget.py, savings.py, train.py (demo workflow), cli.py ("ccip" command)
+sql/             schema.sql, transformations.sql, analytics.sql
+experiments/     analyze_generator, run_forecasting, run_anomaly,
+                 external_validation, external_forecasting, profile_focus_full,
+                 audit_probes, log_results_to_mlflow
+configs/         experiments.yaml (seeds, grids, thresholds)
+results/         metrics (CSV/JSON), plots, logs of every run
+notebooks/       Databricks notebooks 01-05 + _setup
+dashboard/       app.py (Streamlit)
+tests/           72 tests
+docs/            initial_audit, experimental_methodology, experimental_results,
+                 validation_report, limitations, dataset_sources, architecture,
+                 interview_preparation, screenshots/
+Dockerfile, Makefile, databricks.yml, .github/workflows/, requirements*.txt
+
+
+--------------------------------------------------------------------------------
+14. HOW TO REPRODUCE
+--------------------------------------------------------------------------------
+  python -m venv .venv && source .venv/bin/activate   (Windows: .venv\Scripts\activate)
+  pip install -r requirements.txt && pip install -e .
+
+  ccip all                         original demo: generate -> pipeline -> train
+  streamlit run dashboard/app.py   dashboard
+  pytest                           tests (Spark tests need Java 17+)
+  make generator-analysis          synthetic-data statistics and plots
+  make experiments-anomaly         anomaly comparison (selection + held-out)
+  make experiments-forecasting     forecasting comparison (~35-45 min, 2 cores)
+  make external                    download public FOCUS data, validate, forecast
+
+  Other scenarios:   ccip generate --scenario D_anomalies
+  Real FOCUS export: ccip focus --input export.csv --out data/raw_focus
+  MLflow UI:         mlflow ui --backend-store-uri sqlite:///mlflow.db
+
+
+--------------------------------------------------------------------------------
+15. NEXT STEPS
+--------------------------------------------------------------------------------
+  1. Push to GitHub (both branches); open a PR phase2-audit -> main
+  2. Watch the first GitHub Actions run; do a local Docker build/run
+  3. Databricks Free Edition: Git folder, run notebooks 01 -> 05
+  4. Improvements: direct multi-horizon XGBoost, calibrated intervals, alert
+     suppression after persistent level changes, known-events calendar,
+     deduct expected credits for net-cost forecasts, test on longer real data
+  5. Build Project 2: Predictive Cloud Resource Capacity Planning (reuse the
+     forecasting and backtesting code)
+
+
+--------------------------------------------------------------------------------
+16. CV BULLETS (evidence-based)
+--------------------------------------------------------------------------------
+Cloud Cost Intelligence & Forecasting Platform
+Python, PySpark, SQL, pandas, Prophet, XGBoost, MLflow, Streamlit
+
+- Built a reproducible Bronze/Silver/Gold pipeline for FOCUS-format cloud billing
+  (pandas and PySpark/SQL engines) with quarantine, currency separation and
+  row/cost reconciliation. Validated it on 235k rows of public FOCUS exports,
+  catching and fixing a de-duplication bug that removed 34% of a real export.
+- Compared seasonal-naive, Prophet and XGBoost spend forecasts in a
+  leakage-tested rolling-origin experiment (4 workload scenarios x 5 held-out
+  seeds, 7/30/90-day horizons). Prophet reached 2.4% 30-day WAPE; the experiment
+  showed XGBoost's error growth beyond 7 days and under-covering intervals.
+- Evaluated two anomaly detectors (rolling median/MAD vs forecast residuals)
+  against labelled synthetic incidents with thresholds fixed on separate seeds
+  (event F1 0.56-0.66), and quantified the alert-fatigue vs recall trade-off.
+
+Wording to avoid: "deployed on Databricks", "tested on real long-term billing
+data", "fully FOCUS compliant", "achieved X savings".
+
+
+--------------------------------------------------------------------------------
+17. INTERVIEW QUICK ANSWERS
+--------------------------------------------------------------------------------
+Why FOCUS?  Open multi-cloud billing schema (AWS, Azure, GCP, Oracle). The data
+  here is partially compatible; even the official sample fails some rules.
+Why pandas and Spark?  Spark for Databricks, pandas for laptops. A parity test
+  checks they agree; a hand-calculated fixture checks each is correct.
+Why WAPE?  MAPE explodes near zero; WAPE = share of spend mis-forecast.
+Why not LSTM?  ~700 points per series; simple models are competitive, cheaper
+  and explainable.
+How was leakage avoided?  Chronological rolling origin, shifted features,
+  calendar-only exogenous features, pre-backtest tuning, separate seed sets,
+  frozen config, tests that change future data.
+Biggest lesson?  Evaluate on data you did not design against: 1.41% became
+  2.40% on unseen seeds, and real data gave 24-40% errors.
+Which detector?  The rolling one by default (cheap, no warm-up, fewer false
+  alerts after change); thresholds matter more than the method.
+What went wrong?  Tests found a future-data leak and a month-end bug after the
+  frozen run; frozen results kept as primary, fix reported as post hoc.
+How to productionise?  Daily Databricks job, Gold tables as contract, alert
+  suppression rules, known-events calendar, monitor interval coverage.
+
+================================================================================
+ End of summary. Detailed evidence: docs/ and results/ in the repository.
+================================================================================

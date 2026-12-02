@@ -14,7 +14,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install -q prophet xgboost
+# MAGIC %pip install -q prophet xgboost plotly
 
 # COMMAND ----------
 
