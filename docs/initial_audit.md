@@ -1,6 +1,6 @@
 # Initial audit (Phase 2)
 
-Audit of the MVP at commit `e0228c9` (branch `main`), done **before** any Phase 2 change.
+Audit of the MVP at commit `65a2362` (originally `e0228c9`, see note in the validation report; branch `main`), done **before** any Phase 2 change.
 Baseline reproduced on 30 Nov 2026 with `python -m pytest` (38 passed, exit 0) and `ccip all`
 (exit 0). Output identical to the MVP report and saved in `results/baseline_original/`. Logs are in
 `results/logs/baseline_*.log`. The edge-case probes cited below are in `experiments/audit_probes.py`,

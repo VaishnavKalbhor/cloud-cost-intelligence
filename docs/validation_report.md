@@ -81,3 +81,10 @@ docker build -t ccip-dashboard . && docker run -p 8501:8501 -v "$PWD/data/proces
 databricks bundle validate && databricks bundle deploy -t dev && databricks bundle run ccip_daily
 huggingface-cli download sairamn/gcp-cloud-billing-cost --repo-type dataset --local-dir data/external/hf_gcp
 ```
+
+## Note on commit hashes
+
+On 2 Dec 2026 the commit messages (trailer lines removed) and author email were edited and the history rewritten, which changed every
+commit hash without changing any file content. Hashes recorded before that date map as follows:
+`e0228c9` → `65a2362` (MVP, also in `results/baseline_original/commit.txt`) and `561872e` → `041221d`
+(the commit recorded in `results/forecasting/freeze.json`).
